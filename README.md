@@ -196,7 +196,7 @@ open and at that time the page comes back.
 **Remote control (Discord)** is optional and uses *your own* Discord bot, so nothing goes through anyone else's server: create a bot at
 discord.com/developers, turn on its *Message Content Intent*, add it to a private channel where it can read and post, then paste the bot token,
 the channel id and your own Discord user id into parent settings. Post commands in that channel from your phone: `status`, `lock`, `unlock`,
-`extend 30`, `extend 1h`, `extend until 8:30pm`, `limit 90`, `limit off`, `reset`. Only the user ids you list are obeyed; the tablet checks the
+`extend 30`, `extend 1h`, `extend until 8:30pm`, `limit 90`, `limit off`, `reset`, `volume 40`, `volume lock`, `mute`, `volume off`. Only the user ids you list are obeyed; the tablet checks the
 channel about every 30 seconds and answers in the channel.
 
 ## Layout and photos
@@ -245,6 +245,13 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - Step-by-step Discord bot instructions in Settings (Developer Portal > OAuth2 > URL Generator, tick "bot", View Channels / Send Messages / Read Message History).
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
+
+## 1.10.0
+
+- **Volume lock** from Discord: `volume 40` keeps the media volume (videos, games, music) at 40% or lower, `volume lock` holds it
+  no louder than it is right now, `mute` keeps it silent, `volume off` frees it, and `volume` says where it is. The child can still
+  turn it down; turning it up past the lock is undone at once. It applies in kid mode (a parent signed in on the tablet can turn it
+  up), is one setting for the whole tablet even with limits per child, and shows in `settings`.
 
 ## 1.9.2
 

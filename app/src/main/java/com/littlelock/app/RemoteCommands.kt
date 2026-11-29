@@ -7,6 +7,7 @@ import kotlin.math.roundToInt
  * The words a parent can send from their phone (through the optional Discord remote) to control the tablet, and what each one does.
  * Examples:  status   usage   lock now   unlock   extend 30   extend 1h   extend until 8:30pm   limit 90   limit off
  *            bedtime 8pm to 7am   bedtime off   reset time   summary at 9pm   summary now   new day at 6am   settings   help
+ *            volume 40   volume lock   volume off   mute
  * A word that is a command but has something wrong after it is answered with how to write it; ordinary chat is ignored.
  */
 object RemoteCommands {
@@ -27,6 +28,11 @@ object RemoteCommands {
         data class Bedtime(val on: Boolean, val startMin: Int?, val endMin: Int?) : Command()
         data class SummaryAt(val minuteOfDay: Int) : Command()
         data class DayStart(val minuteOfDay: Int) : Command()
+        /** The loudest the media volume may go, in percent; null takes the lock off. */
+        data class Volume(val maxPct: Int?) : Command()
+        /** Lock the volume where it is now. */
+        object VolumeHere : Command()
+        object VolumeShow : Command()
         /** A command word with something wrong after it: [hint] shows how to write it. */
         data class Invalid(val hint: String) : Command()
     }
@@ -49,6 +55,8 @@ object RemoteCommands {
     private const val BED_HINT = "Try  bedtime 8pm to 7am  ·  bedtime off  ·  bedtime on"
     private const val SUMMARY_HINT = "Try  summary at 9pm  ·  summary now"
     private const val DAY_HINT = "Try  new day at 6am  (when used time and app use start over; midnight is the usual)"
+    private const val VOLUME_HINT = "Try  volume 40  (no louder than 40%)  ·  volume lock  (no louder than it is now)  ·  volume off  ·  mute"
+    private val PERCENT = Regex("""^(\d{1,3})\s*(?:%|percent|pct)?$""")
 
     /** What the message asks for, or null when it is not a command (so ordinary chat in the channel is ignored). */
     fun parse(raw: String): Command? {
@@ -72,6 +80,9 @@ object RemoteCommands {
             "limit", "daily" -> limit(rest) ?: Command.Invalid(LIMIT_HINT)
             "bedtime", "bed", "night" -> bedtime(rest) ?: Command.Invalid(BED_HINT)
             "summary" -> summary(rest) ?: Command.Invalid(SUMMARY_HINT)
+            "volume", "vol" -> volume(rest) ?: Command.Invalid(VOLUME_HINT)
+            "mute" ->if (rest.isEmpty() || rest in listOf("now", "it", "tablet", "sound")) Command.Volume(0) else Command.Invalid(VOLUME_HINT)
+            "unmute" -> Command.Volume(null)
             "newday", "dayreset", "rollover" -> dayStart(rest) ?: Command.Invalid(DAY_HINT)
             "new" -> if (rest.startsWith("day")) dayStart(rest.removePrefix("day").trim()) ?: Command.Invalid(DAY_HINT) else unknown(word, prefixed)
             "day" -> if (rest.startsWith("start") || rest.startsWith("reset")) dayStart(rest.substringAfter(' ', "").trim()) ?: Command.Invalid(DAY_HINT) else unknown(word, prefixed)
@@ -146,6 +157,21 @@ object RemoteCommands {
         return clock(m)?.let { Command.DayStart(it) }
     }
 
+    /**
+     * "volume" (what it is), "volume 40", "volume 40%", "volume lock 40", "volume max 40", "volume limit 40", "volume lock" (where
+     * it is now), "volume off" / "volume unlock" (no lock).
+     */
+    private fun volume(rest: String): Command? {
+        if (rest.isEmpty() || rest in listOf("status", "now?", "?", "level")) return Command.VolumeShow
+        if (rest in listOf("off", "unlock", "free", "none", "no", "unlocked")) return Command.Volume(null)
+        var r = rest
+        for (w in listOf("lock", "locked", "max", "limit", "cap", "at", "to")) if (r == w || r.startsWith("$w ")) r = r.removePrefix(w).trim()
+        if (r.isEmpty() || r in listOf("here", "now", "it", "this", "current")) return Command.VolumeHere
+        r = r.removePrefix("at").removePrefix("to").trim()
+        val pct = PERCENT.find(r)?.groupValues?.get(1)?.toIntOrNull() ?: return null
+        return if (pct in 0..100) Command.Volume(pct) else null
+    }
+
     /** "1h 30m", "90", "1.5 hours", "45 min" -> minutes. A bare number means minutes. */
     private fun minutesIn(text: String): Int? {
         val t = text.trim()
@@ -162,6 +188,7 @@ object RemoteCommands {
     fun help(): String = """**Commands** (type them in this channel)
 **Info** - status (open or locked, time left) · usage (every app used today) · settings (what is set now)
 **Lock** - lock now · unlock
+**Volume lock** - volume 40 (no louder than 40%) · volume lock (no louder than now) · mute · volume off
 **Extend playtime** - extend 30 · extend 1h · extend until 8:30pm
 **Daily limit** - limit 90 · limit 2h · limit off
 **Bedtime** - bedtime 8pm to 7am · bedtime off · bedtime on
@@ -170,7 +197,18 @@ object RemoteCommands {
 **New day** - new day at 6am (when used time and app use start over)"""
 
     /** Applies [c] to the screen-time [s] at time [now]; returns the new settings and the answer to send back. */
-    fun apply(s: TimeLimit.Settings, c: Command, now: Long, tz: TimeZone = TimeZone.getDefault(), launches: Int = 0, apps: String = ""): Result = when (c) {
+    fun apply(s: TimeLimit.Settings, c: Command, now: Long, tz: TimeZone = TimeZone.getDefault(), launches: Int = 0, apps: String = "",
+              volumeNow: Int = VolumeLock.OFF): Result = when (c) {
+        Command.VolumeShow -> Result(s, volumeText(s, volumeNow))
+        Command.VolumeHere ->
+            if (volumeNow == VolumeLock.OFF) Result(s, "🤔 I couldn't read the tablet's volume. Send a number instead, like  volume 40.")
+            else Result(s.copy(volumeMax = volumeNow), "🔊 Volume locked at $volumeNow% - it can be turned down, but not up past that. Send  volume off  to free it.")
+        is Command.Volume -> when (c.maxPct) {
+            null -> Result(s.copy(volumeMax = VolumeLock.OFF), "🔊 The volume lock is off - the volume can be turned up again.")
+            0 -> Result(s.copy(volumeMax = 0), "🔇 Muted. The volume stays off until you send  volume 40  or  volume off.")
+            else -> Result(s.copy(volumeMax = c.maxPct), "🔊 Volume locked at ${c.maxPct}% - it can be turned down, but not up past that." +
+                if (volumeNow != VolumeLock.OFF && volumeNow > c.maxPct) " (It was at $volumeNow%, so it was turned down.)" else "")
+        }
         Command.Help -> Result(s, help())
         Command.Status -> Result(s, status(s, now, tz))
         Command.Usage -> Result(s, usage(s, now, tz, launches, apps))
@@ -228,8 +266,14 @@ object RemoteCommands {
         "Daily limit: " + if (s.limitOn) TimeLimit.durationText(s.limitMinutes * 60_000L) else "none",
         "Bedtime lockdown: " + if (s.bedOn) "${TimeLimit.minuteOfDayText(s.bedStartMin)} to ${TimeLimit.minuteOfDayText(s.bedEndMin)}" else "off",
         "Daily summary sent at: ${TimeLimit.minuteOfDayText(s.summaryMin)}",
-        "A new day starts at: ${TimeLimit.minuteOfDayText(s.dayStartMin)}"
+        "A new day starts at: ${TimeLimit.minuteOfDayText(s.dayStartMin)}",
+        "Volume lock: " + VolumeLock.text(s.volumeMax)
     ).joinToString("\n")
+
+    fun volumeText(s: TimeLimit.Settings, volumeNow: Int): String {
+        val now = if (volumeNow == VolumeLock.OFF) "" else "The volume is at $volumeNow%. "
+        return "🔊 ${now}Volume lock: ${VolumeLock.text(s.volumeMax)}." + if (s.volumeMax == VolumeLock.OFF) " Send  volume 40  to keep it at 40% or lower." else ""
+    }
 
     /** The usage numbers right now, on request (the scheduled update does the same on a timer). */
     fun usage(s: TimeLimit.Settings, now: Long, tz: TimeZone = TimeZone.getDefault(), launches: Int = 0, apps: String = ""): String {

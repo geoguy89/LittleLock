@@ -35,7 +35,8 @@ object DiscordRemote {
         now: Long,
         tz: TimeZone = TimeZone.getDefault(),
         launches: Int = 0,
-        apps: String = ""
+        apps: String = "",
+        volumeNow: Int = VolumeLock.OFF
     ): Outcome {
         var s = settings
         val replies = ArrayList<String>()
@@ -46,7 +47,7 @@ object DiscordRemote {
             if (m.isBot || (m.authorId !in allowed && m.authorNames.none { it in allowed })) continue
             if (now - m.timestampMs > MAX_AGE_MS) continue
             val cmd = RemoteCommands.parse(m.content) ?: continue
-            val r = RemoteCommands.apply(s, cmd, now, tz, launches, apps)
+            val r = RemoteCommands.apply(s, cmd, now, tz, launches, apps, volumeNow)
             s = r.settings
             replies.add(r.reply)
             r.action?.let { actions.add(it) }

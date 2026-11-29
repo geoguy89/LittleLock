@@ -39,6 +39,7 @@ object Preferences {
     private const val KEY_BED_END = "bed_end_min"
     private const val KEY_SUMMARY_MIN = "summary_min"
     private const val KEY_DAY_START = "day_start_min"
+    private const val KEY_VOLUME_MAX = "volume_max_pct"
     private const val KEY_NOTIF_WRONG_PIN = "notif_wrong_pin"
     private const val KEY_REMOTE_ON = "remote_on"
     private const val KEY_DISCORD_TOKEN = "discord_bot_token"
@@ -227,7 +228,8 @@ object Preferences {
                         else if (p.contains(KEY_BED_MINUTES)) (bedStart + p.getInt(KEY_BED_MINUTES, 0)) % (24 * 60)    // carried over from "lasts N hours"
                         else TimeLimit.DEFAULT_BED_END,
             summaryMin = summaryMin(p),
-            dayStartMin = p.getInt(KEY_DAY_START, 0)
+            dayStartMin = p.getInt(KEY_DAY_START, 0),
+            volumeMax = VolumeLock.clean(p.getInt(KEY_VOLUME_MAX, VolumeLock.OFF))
         )
     }
 
@@ -236,6 +238,7 @@ object Preferences {
             getPrefs(context).edit()
                 .putInt(KEY_SUMMARY_MIN, s.summaryMin.coerceIn(0, 24 * 60 - 1))
                 .putInt(KEY_DAY_START, s.dayStartMin.coerceIn(0, 24 * 60 - 1))
+                .putInt(KEY_VOLUME_MAX, VolumeLock.clean(s.volumeMax))
                 .apply()
             return
         }
@@ -251,8 +254,12 @@ object Preferences {
             .putInt(KEY_BED_END, s.bedEndMin.coerceIn(0, 24 * 60 - 1))
             .putInt(KEY_SUMMARY_MIN, s.summaryMin.coerceIn(0, 24 * 60 - 1))
             .putInt(KEY_DAY_START, s.dayStartMin.coerceIn(0, 24 * 60 - 1))
+            .putInt(KEY_VOLUME_MAX, VolumeLock.clean(s.volumeMax))
             .apply()
     }
+
+    /** The loudest the media volume may go, in percent, or [VolumeLock.OFF]. One setting for the whole tablet. */
+    fun getVolumeMax(context: Context): Int = VolumeLock.clean(getPrefs(context).getInt(KEY_VOLUME_MAX, VolumeLock.OFF))
 
     /** Counts [deltaMs] of screen time for today (only while a limit is set and the tablet is open). */
     fun addUsedMs(context: Context, deltaMs: Long, now: Long = System.currentTimeMillis()): TimeLimit.Settings {

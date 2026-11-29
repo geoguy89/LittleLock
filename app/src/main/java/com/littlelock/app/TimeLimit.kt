@@ -28,7 +28,8 @@ object TimeLimit {
         val bedStartMin: Int = DEFAULT_BED_START,            // minutes after midnight
         val bedEndMin: Int = DEFAULT_BED_END,                // minutes after midnight: the tablet wakes up at this time
         val summaryMin: Int = DEFAULT_SUMMARY,               // minutes after midnight: when the daily summary goes to Discord
-        val dayStartMin: Int = 0                             // minutes after midnight: when "today" (used time, app use) starts over
+        val dayStartMin: Int = 0,                            // minutes after midnight: when "today" (used time, app use) starts over
+        val volumeMax: Int = VolumeLock.OFF                  // the loudest the media volume may go, in percent (OFF = no volume lock); tablet-wide
     ) {
         /** How long the nightly lockdown lasts, from the start time to the morning time (across midnight if need be). */
         val bedMinutes: Int get() = (bedEndMin - bedStartMin + 24 * 60) % (24 * 60)

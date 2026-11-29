@@ -80,6 +80,10 @@ class AccessibilityMonitorService : AccessibilityService() {
     }
     private var lastBlocked: String? = null
     private var lastBlockedAt = 0L
+    private var volumeWatch: android.database.ContentObserver? = null
+
+    /** The volume lock holds in kid mode; a parent signed in on the tablet can turn it up. */
+    private fun holdVolume(): Boolean = Preferences.isKidMode(this) && !ParentSession.isUnlocked()
 
     private val handler = Handler(Looper.getMainLooper())
     private var shield: View? = null
@@ -213,6 +217,13 @@ class AccessibilityMonitorService : AccessibilityService() {
         } catch (e: Exception) {
             Log.w(TAG, "screen-off receiver: ${e.message}")
         }
+        VolumeLock.unwatch(this, volumeWatch)
+        volumeWatch = try {
+            VolumeLock.watch(this, handler) { holdVolume() }
+        } catch (e: Exception) {
+            Log.w(TAG, "volume watch: ${e.message}")
+            null
+        }
         returnHomeAfterUpdate()
     }
 
@@ -254,6 +265,8 @@ class AccessibilityMonitorService : AccessibilityService() {
         hideCover()
         removeShield()
         try { unregisterReceiver(screenOff) } catch (_: IllegalArgumentException) {}
+        VolumeLock.unwatch(this, volumeWatch)
+        volumeWatch = null
         remoteWorker.shutdown()
         super.onDestroy()
     }
@@ -286,6 +299,7 @@ class AccessibilityMonitorService : AccessibilityService() {
             timeUpShown = false
             killedForLock = false
         }
+        if (kid && !parent) VolumeLock.enforce(this, Preferences.getVolumeMax(this))     // the backstop to the volume watch
         sleepWhenIdle(now, kid && !parent)
         if (kid && !parent && Profiles.tickIdle(this, isScreenOn() && appInFront != null, now)) {
             // nothing was happening for the parent's idle time: the tablet goes back to the default profile (or the picker)
@@ -393,9 +407,11 @@ class AccessibilityMonitorService : AccessibilityService() {
                         // the first look: remember where the channel stands and run nothing that is already there
                         Preferences.setDiscordLast(app, if (msgs.isEmpty()) "1" else DiscordRemote.newest(msgs))
                     } else {
-                        val o = DiscordRemote.handle(msgs, users, last, Preferences.timeSettings(app), System.currentTimeMillis(), launches = Preferences.getDailyLaunchCount(app), apps = Preferences.usageToday(app, bold = false))
+                        val o = DiscordRemote.handle(msgs, users, last, Preferences.timeSettings(app), System.currentTimeMillis(), launches = Preferences.getDailyLaunchCount(app), apps = Preferences.usageToday(app, bold = false),
+                            volumeNow = VolumeLock.currentPercent(app))
                         val before = Preferences.timeSettings(app)
                         Preferences.saveTimeSettings(app, o.settings)
+                        if (o.settings.volumeMax != before.volumeMax && Preferences.isKidMode(app) && !ParentSession.isUnlocked()) VolumeLock.enforce(app, o.settings.volumeMax)
                         if (o.settings.summaryMin != before.summaryMin) DailySummaryScheduler.scheduleDailySummary(app)
                         if (RemoteCommands.Action.SEND_SUMMARY_NOW in o.actions) DailySummaryScheduler.sendToday(app)
                         Preferences.setDiscordLast(app, o.lastId)
