@@ -26,6 +26,6 @@ object PinAlert {
         val now = System.currentTimeMillis()
         val why = TimeLimit.state(Preferences.timeSettings(context, now), now).why
         val body = text(why, wrongInRow, wrongInRow >= Preferences.MAX_ATTEMPTS, now)
-        Thread { DiscordWebhookService.sendNote(url, "🔑 Wrong PIN", body) }.start()
+        Thread { DiscordWebhookService.sendNote(url, Preferences.titled(context, "🔑 Wrong PIN"), body) }.start()
     }
 }

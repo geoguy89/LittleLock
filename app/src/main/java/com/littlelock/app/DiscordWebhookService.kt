@@ -98,7 +98,7 @@ object DiscordWebhookService {
     ) {
         val bodyJson = """
             {
-                "username": "$username",
+                "username": "${Preferences.titled(context, username)}",
                 "embeds": [$embedJson]
             }
         """.trimIndent()

@@ -176,6 +176,9 @@ class SettingsActivity : AppCompatActivity() {
         binding.etDiscordChannel.setText(Preferences.getDiscordChannel(this))
         binding.etDiscordUsers.setText(Preferences.getDiscordUsers(this))
         binding.cbRemote.isChecked = Preferences.isRemoteOn(this)
+        binding.etTabletName.setText(Preferences.getTabletName(this))
+        binding.cbWebFilter.isChecked = WebFilter.isOn(this)
+        binding.cbWebFilter.setOnClickListener { setWebFilter(binding.cbWebFilter.isChecked) }
         loadTime()
 
         val version = try {
@@ -569,7 +572,26 @@ class SettingsActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun setWebFilter(on: Boolean) {
+        if (!WebFilter.canSet(this)) {
+            binding.cbWebFilter.isChecked = WebFilter.isOn(this)
+            AlertDialog.Builder(this).setMessage(getString(R.string.web_filter_setup, WebFilter.adbCommand(packageName)))
+                .setPositiveButton(android.R.string.ok, null).show()
+            return
+        }
+        Thread {
+            val ok = WebFilter.set(applicationContext, on)
+            runOnUiThread {
+                binding.cbWebFilter.isChecked = WebFilter.isOn(this)
+                if (!ok) Toast.makeText(this, R.string.web_filter_failed, Toast.LENGTH_LONG).show()
+            }
+        }.start()
+    }
+
     private fun saveSettings() {
+        val name = DiscordRemote.cleanName(binding.etTabletName.text?.toString().orEmpty())
+        if (DiscordRemote.isUsableName(name)) Preferences.setTabletName(this, name)
+        else Toast.makeText(this, getString(R.string.remote_tablet_bad, name), Toast.LENGTH_LONG).show()
         val webhookUrl = binding.etWebhookUrl.text?.toString()?.trim()
         Preferences.setWebhookUrl(this, if (webhookUrl.isNullOrEmpty()) null else webhookUrl)
         Preferences.setAppLaunchNotifEnabled(this, binding.cbNotifAppLaunch.isChecked)

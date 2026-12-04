@@ -33,9 +33,24 @@ object RemoteCommands {
         /** Lock the volume where it is now. */
         object VolumeHere : Command()
         object VolumeShow : Command()
+        /** null = say whether it is on. */
+        data class WebFilter(val on: Boolean?) : Command()
+        data class Block(val app: String) : Command()
+        data class Allow(val app: String) : Command()
+        object Apps : Command()
         /** A command word with something wrong after it: [hint] shows how to write it. */
         data class Invalid(val hint: String) : Command()
     }
+
+    /** The parts of the tablet that aren't screen time (see [TabletRemote]). */
+    interface Tablet {
+        fun run(c: Command): String
+        fun settingsText(): String
+    }
+
+    /** Commands that only ask: safe for every tablet in the channel to answer. */
+    fun isQuestion(c: Command): Boolean = c in listOf(Command.Status, Command.Usage, Command.ShowSettings, Command.Help, Command.SummaryNow,
+        Command.VolumeShow, Command.Apps, Command.WebFilter(null))
 
     /** Something to do besides changing the settings. */
     enum class Action { SEND_SUMMARY_NOW }
@@ -56,6 +71,7 @@ object RemoteCommands {
     private const val SUMMARY_HINT = "Try  summary at 9pm  ·  summary now"
     private const val DAY_HINT = "Try  new day at 6am  (when used time and app use start over; midnight is the usual)"
     private const val VOLUME_HINT = "Try  volume 40  (no louder than 40%)  ·  volume lock  (no louder than it is now)  ·  volume off  ·  mute"
+    private const val APP_HINT = "Try  allow youtube  ·  block youtube  ·  allowed"
     private val PERCENT = Regex("""^(\d{1,3})\s*(?:%|percent|pct)?$""")
 
     /** What the message asks for, or null when it is not a command (so ordinary chat in the channel is ignored). */
@@ -83,6 +99,11 @@ object RemoteCommands {
             "volume", "vol" -> volume(rest) ?: Command.Invalid(VOLUME_HINT)
             "mute" ->if (rest.isEmpty() || rest in listOf("now", "it", "tablet", "sound")) Command.Volume(0) else Command.Invalid(VOLUME_HINT)
             "unmute" -> Command.Volume(null)
+            "filter", "webfilter" -> filter(rest)
+            "web" -> if (rest == "filter" || rest.startsWith("filter ")) filter(rest.removePrefix("filter").trim()) else unknown(word, prefixed)
+            "block" -> if (rest.isEmpty()) Command.Invalid(APP_HINT) else Command.Block(rest)
+            "allow", "unblock" -> if (rest.isEmpty()) Command.Invalid(APP_HINT) else Command.Allow(rest)
+            "allowed", "blocked" -> Command.Apps
             "newday", "dayreset", "rollover" -> dayStart(rest) ?: Command.Invalid(DAY_HINT)
             "new" -> if (rest.startsWith("day")) dayStart(rest.removePrefix("day").trim()) ?: Command.Invalid(DAY_HINT) else unknown(word, prefixed)
             "day" -> if (rest.startsWith("start") || rest.startsWith("reset")) dayStart(rest.substringAfter(' ', "").trim()) ?: Command.Invalid(DAY_HINT) else unknown(word, prefixed)
@@ -92,6 +113,13 @@ object RemoteCommands {
 
     /** An unknown first word is only answered when it was clearly meant as a command (a "!" in front). */
     private fun unknown(word: String, prefixed: Boolean): Command? = if (prefixed) Command.Invalid("I don't know \"$word\". Send  help  for the list.") else null
+
+    private fun filter(rest: String): Command = when (rest) {
+        "on", "yes" -> Command.WebFilter(true)
+        "off", "no" -> Command.WebFilter(false)
+        "", "status", "?" -> Command.WebFilter(null)
+        else -> Command.Invalid("Try  filter on  ·  filter off")
+    }
 
     private fun extend(rest: String): Command? {
         // "until 8:30pm", or a bare clock time ("8:30pm", "8pm", "20:30") - until then, not that many minutes
@@ -189,6 +217,9 @@ object RemoteCommands {
 **Info** - status (open or locked, time left) · usage (every app used today) · settings (what is set now)
 **Lock** - lock now · unlock
 **Volume lock** - volume 40 (no louder than 40%) · volume lock (no louder than now) · mute · volume off
+**Apps** - allow youtube · block youtube · allowed (which apps are open)
+**Web filter** - filter on · filter off
+**Several tablets** - put the tablet's name first: max lock now · all lock now
 **Extend playtime** - extend 30 · extend 1h · extend until 8:30pm
 **Daily limit** - limit 90 · limit 2h · limit off
 **Bedtime** - bedtime 8pm to 7am · bedtime off · bedtime on
@@ -198,7 +229,8 @@ object RemoteCommands {
 
     /** Applies [c] to the screen-time [s] at time [now]; returns the new settings and the answer to send back. */
     fun apply(s: TimeLimit.Settings, c: Command, now: Long, tz: TimeZone = TimeZone.getDefault(), launches: Int = 0, apps: String = "",
-              volumeNow: Int = VolumeLock.OFF): Result = when (c) {
+              volumeNow: Int = VolumeLock.OFF, tablet: Tablet? = null): Result = when (c) {
+        is Command.WebFilter, is Command.Block, is Command.Allow, Command.Apps -> Result(s, tablet?.run(c) ?: "🤔 That can't be changed from here.")
         Command.VolumeShow -> Result(s, volumeText(s, volumeNow))
         Command.VolumeHere ->
             if (volumeNow == VolumeLock.OFF) Result(s, "🤔 I couldn't read the tablet's volume. Send a number instead, like  volume 40.")
@@ -212,7 +244,7 @@ object RemoteCommands {
         Command.Help -> Result(s, help())
         Command.Status -> Result(s, status(s, now, tz))
         Command.Usage -> Result(s, usage(s, now, tz, launches, apps))
-        Command.ShowSettings -> Result(s, settingsText(s))
+        Command.ShowSettings -> Result(s, settingsText(s) + (tablet?.let { "\n" + it.settingsText() } ?: ""))
         is Command.Invalid -> Result(s, "🤔 ${c.hint}")
         Command.SummaryNow -> Result(s, "📊 Sending today's summary so far...", Action.SEND_SUMMARY_NOW)
         Command.Lock -> {

@@ -246,6 +246,16 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.11.0
+
+- **Several tablets in one Discord channel**: give each tablet a name (Settings > Remote control) and put it first: `max lock now`,
+  `sam extend 30`, or `all lock now`. Questions (`status`, `usage`, `settings`) are answered by every tablet; a change that names no
+  tablet is not done. Every reply and notification says which tablet it is from. A tablet without a name works as before.
+- **Apps from Discord**: `allow youtube`, `block youtube`, `allowed` (the list). Only approved apps open; a blocked app closes at once.
+- **Web filter** (`filter on`, `filter off`, or Settings > Tablet): the whole tablet uses CleanBrowsing's family DNS, which blocks adult
+  sites and puts Google, Bing and YouTube in their safe versions. Needs one command from a computer, once:
+  `adb shell pm grant com.littlelock.app android.permission.WRITE_SECURE_SETTINGS` (not needed if LittleLock is the device owner).
+
 ## 1.10.0
 
 - **Volume lock** from Discord: `volume 40` keeps the media volume (videos, games, music) at 40% or lower, `volume lock` holds it

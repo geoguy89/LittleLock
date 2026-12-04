@@ -66,6 +66,7 @@ class AccessibilityMonitorService : AccessibilityService() {
     private var killedForLock = false
     private var polling = false
     private var lastPoll = 0L
+    private var lastFilterFix = 0L
     private val remoteWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val coverTimeout = Runnable { hideCover() }
     private val timeTick = object : Runnable {
@@ -131,8 +132,7 @@ class AccessibilityMonitorService : AccessibilityService() {
             return
         }
 
-        if (Enforcer.shouldSendHome(packageName, this.packageName, Profiles.allowedNow(this),
-                keyboardPackages(), Preferences.isKidMode(this), ParentSession.isUnlocked())) {
+        if (notAllowed(packageName)) {
             sendHome(packageName, event)
             return
         }
@@ -166,6 +166,18 @@ class AccessibilityMonitorService : AccessibilityService() {
                 )
             }
         }
+    }
+
+    private fun notAllowed(pkg: String): Boolean = Enforcer.shouldSendHome(pkg, packageName,
+        Profiles.allowedNow(this), keyboardPackages(), Preferences.isKidMode(this), ParentSession.isUnlocked())
+
+    /** The parent just blocked an app from afar: if the child is in it, it closes now rather than the next time it is opened. */
+    private fun recheckFront() {
+        val pkg = appInFront ?: return
+        if (!notAllowed(pkg)) return
+        showCover()
+        startActivity(Intent(this, LauncherActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
     }
 
     /** Back to the LittleLock home screen, and (at most once a minute per app) tell the parent. */
@@ -309,6 +321,10 @@ class AccessibilityMonitorService : AccessibilityService() {
         if (kid) sendUsageUpdate(now)
         DailySummaryScheduler.maintain(this, now)
         pollRemote(now)
+        if (now - lastFilterFix > 60_000L && WebFilter.isOn(this) && !WebFilter.isActive(this)) {
+            lastFilterFix = now
+            remoteWorker.execute { WebFilter.enforce(applicationContext) }
+        }
     }
 
     private var sleptAt = 0L
@@ -334,7 +350,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         val apps = Preferences.usageToday(this, now)
         val text = "Used today: ${TimeLimit.durationText(s.usedMs)}.$left Apps opened today: ${Preferences.getDailyLaunchCount(this)}." +
             if (apps.isEmpty()) "" else "\n$apps"
-        Thread { DiscordWebhookService.sendNote(url, "📊 Usage update", text) }.start()
+        Thread { DiscordWebhookService.sendNote(url, Preferences.titled(this, "📊 Usage update"), text) }.start()
     }
 
     /** Nobody touching LittleLock for the chosen minutes: put the screen to sleep (once - it is woken by a touch or the power button). */
@@ -359,7 +375,7 @@ class AccessibilityMonitorService : AccessibilityService() {
             val url = Preferences.getWebhookUrl(this)
             if (Preferences.isBlockedAppsNotifEnabled(this) && !url.isNullOrEmpty()) {
                 val state = TimeLimit.state(Preferences.timeSettings(this), System.currentTimeMillis())
-                DiscordWebhookService.sendNote(url, "⏰ Time's up", when (state.why) {
+                DiscordWebhookService.sendNote(url, Preferences.titled(this, "⏰ Time's up"), when (state.why) {
                     TimeLimit.Why.FORCED -> "The tablet was locked."
                     TimeLimit.Why.BEDTIME -> "Bedtime lockdown started."
                     else -> "Today's screen time is used up."
@@ -408,7 +424,8 @@ class AccessibilityMonitorService : AccessibilityService() {
                         Preferences.setDiscordLast(app, if (msgs.isEmpty()) "1" else DiscordRemote.newest(msgs))
                     } else {
                         val o = DiscordRemote.handle(msgs, users, last, Preferences.timeSettings(app), System.currentTimeMillis(), launches = Preferences.getDailyLaunchCount(app), apps = Preferences.usageToday(app, bold = false),
-                            volumeNow = VolumeLock.currentPercent(app))
+                            volumeNow = VolumeLock.currentPercent(app), tablet = Preferences.getTabletName(app), tools = TabletRemote(app))
+                        if (o.replies.isNotEmpty()) handler.post { recheckFront() }
                         val before = Preferences.timeSettings(app)
                         Preferences.saveTimeSettings(app, o.settings)
                         if (o.settings.volumeMax != before.volumeMax && Preferences.isKidMode(app) && !ParentSession.isUnlocked()) VolumeLock.enforce(app, o.settings.volumeMax)

@@ -275,6 +275,16 @@ object Preferences {
         return TimeLimit.state(timeSettings(context, now), now).locked
     }
 
+    /** What this tablet is called in Discord ("" = the only tablet: it answers every command). */
+    fun getTabletName(context: Context): String = getPrefs(context).getString("tablet_name", "") ?: ""
+
+    fun setTabletName(context: Context, name: String) {
+        getPrefs(context).edit().putString("tablet_name", name).apply()
+    }
+
+    /** A Discord note's title, with the tablet's name in front when it has one. */
+    fun titled(context: Context, title: String): String = getTabletName(context).let { if (it.isEmpty()) title else "$it · $title" }
+
     fun isRemoteOn(context: Context): Boolean = getPrefs(context).getBoolean(KEY_REMOTE_ON, false)
 
     fun setRemoteOn(context: Context, on: Boolean) {
