@@ -340,7 +340,13 @@ class SettingsActivity : AppCompatActivity() {
     private fun showBedtimeTimes(t: TimeLimit.Settings) {
         binding.btnBedStart.text = getString(R.string.bed_start_button, TimeLimit.minuteOfDayText(t.bedStartMin))
         binding.btnBedEnd.text = getString(R.string.bed_end_button, TimeLimit.minuteOfDayText(t.bedEndMin))
-        binding.tvBedValue.text = getString(R.string.bed_length_value, TimeLimit.durationText(t.bedMinutes * 60_000L))
+        binding.tvBedValue.text = getString(if (t.bedWeekendOn) R.string.bed_length_value_weeknights else R.string.bed_length_value,
+            TimeLimit.durationText(t.bedMinutes * 60_000L))
+        binding.cbBedWeekend.isChecked = t.bedWeekendOn
+        binding.llBedWeekend.visibility = if (t.bedWeekendOn) View.VISIBLE else View.GONE
+        binding.btnBedWeekendStart.text = getString(R.string.bed_weekend_start_button, TimeLimit.minuteOfDayText(t.bedWeekendStartMin))
+        binding.btnBedWeekendEnd.text = getString(R.string.bed_weekend_end_button, TimeLimit.minuteOfDayText(t.bedWeekendEndMin))
+        binding.tvBedWeekendValue.text = getString(R.string.bed_weekend_length_value, TimeLimit.durationText(t.bedWeekendMinutes * 60_000L))
     }
 
     /** A clock picker for one of the time-of-day settings; [change] makes the new settings from the picked minute. */
@@ -348,9 +354,10 @@ class SettingsActivity : AppCompatActivity() {
         TimePickerDialog(this, { _, h, m ->
             val minute = h * 60 + m
             val next = change(timeNow(), minute)
-            if (next.bedOn && next.bedStartMin == next.bedEndMin) {
+            val problem = TimeLimit.bedProblem(next)
+            if (problem == TimeLimit.BedProblem.SAME_TIME) {
                 Toast.makeText(this, R.string.bed_same_time, Toast.LENGTH_LONG).show()
-            } else if (next.bedOn && next.bedMinutes < TimeLimit.MIN_BED) {
+            } else if (problem == TimeLimit.BedProblem.TOO_SHORT) {
                 Toast.makeText(this, R.string.bed_too_short, Toast.LENGTH_LONG).show()
             } else {
                 saveTime { change(it, minute) }
@@ -460,6 +467,17 @@ class SettingsActivity : AppCompatActivity() {
         }
         binding.btnBedEnd.setOnClickListener {
             pickTime(R.string.bed_end_button_title, timeNow().bedEndMin, { t, m -> t.copy(bedEndMin = m) })
+        }
+        binding.cbBedWeekend.setOnCheckedChangeListener { _, on ->
+            if (timeLoading) return@setOnCheckedChangeListener
+            saveTime { it.copy(bedWeekendOn = on) }
+            loadTime()
+        }
+        binding.btnBedWeekendStart.setOnClickListener {
+            pickTime(R.string.bed_weekend_start_title, timeNow().bedWeekendStartMin, { t, m -> t.copy(bedWeekendStartMin = m) })
+        }
+        binding.btnBedWeekendEnd.setOnClickListener {
+            pickTime(R.string.bed_weekend_end_title, timeNow().bedWeekendEndMin, { t, m -> t.copy(bedWeekendEndMin = m) })
         }
         binding.btnSummaryTime.setOnClickListener {
             pickTime(R.string.summary_time_title, timeNow().summaryMin, { t, m -> t.copy(summaryMin = m) }) {

@@ -146,7 +146,7 @@ class RemoteCommandsTest {
         assertTrue(RemoteCommands.help().contains("bedtime 8pm to 7am"))
         val t = RemoteCommands.settingsText(TimeLimit.Settings(limitOn = true, limitMinutes = 90))
         assertTrue(t.contains("Daily limit: 1 h 30 min"))
-        assertTrue(t.contains("Bedtime lockdown: 8:00 PM to 7:00 AM"))
+        assertTrue(t.contains("Bedtime lockdown: 8:00 PM to 7:00 AM every night"))
         assertTrue(t.contains("Daily summary sent at: 11:59 PM"))
     }
 

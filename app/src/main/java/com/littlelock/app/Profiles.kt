@@ -268,7 +268,8 @@ object Profiles {
             val d = Preferences.deviceTime(context)
             all(context).forEach { c ->
                 save(context, c.copy(time = c.time.copy(limitOn = d.limitOn, limitMinutes = d.limitMinutes, bedOn = d.bedOn,
-                    bedStartMin = d.bedStartMin, bedEndMin = d.bedEndMin)))
+                    bedStartMin = d.bedStartMin, bedEndMin = d.bedEndMin, bedWeekendOn = d.bedWeekendOn,
+                    bedWeekendStartMin = d.bedWeekendStartMin, bedWeekendEndMin = d.bedWeekendEndMin)))
             }
             p.edit().putBoolean(KEY_LIMITS_SEEDED, true).apply()
         }
@@ -372,7 +373,8 @@ object Profiles {
                 .put("time", JSONObject()
                     .put("limitOn", p.time.limitOn).put("limitMin", p.time.limitMinutes).put("usedMs", p.time.usedMs)
                     .put("force", p.time.forceLock).put("extUntil", p.time.extendedUntil)
-                    .put("bedOn", p.time.bedOn).put("bedStart", p.time.bedStartMin).put("bedEnd", p.time.bedEndMin)))
+                    .put("bedOn", p.time.bedOn).put("bedStart", p.time.bedStartMin).put("bedEnd", p.time.bedEndMin)
+                    .put("wkndOn", p.time.bedWeekendOn).put("wkndStart", p.time.bedWeekendStartMin).put("wkndEnd", p.time.bedWeekendEndMin)))
         }
         return arr.toString()
     }
@@ -407,7 +409,10 @@ object Profiles {
                         extendedUntil = t.optLong("extUntil", 0L),
                         bedOn = t.optBoolean("bedOn", true),
                         bedStartMin = t.optInt("bedStart", TimeLimit.DEFAULT_BED_START).coerceIn(0, 24 * 60 - 1),
-                        bedEndMin = t.optInt("bedEnd", TimeLimit.DEFAULT_BED_END).coerceIn(0, 24 * 60 - 1)
+                        bedEndMin = t.optInt("bedEnd", TimeLimit.DEFAULT_BED_END).coerceIn(0, 24 * 60 - 1),
+                        bedWeekendOn = t.optBoolean("wkndOn", false),
+                        bedWeekendStartMin = t.optInt("wkndStart", TimeLimit.DEFAULT_WEEKEND_START).coerceIn(0, 24 * 60 - 1),
+                        bedWeekendEndMin = t.optInt("wkndEnd", TimeLimit.DEFAULT_WEEKEND_END).coerceIn(0, 24 * 60 - 1)
                     )
                 } ?: TimeLimit.Settings()
             )

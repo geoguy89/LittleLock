@@ -6,7 +6,7 @@ import kotlin.math.roundToInt
 /**
  * The words a parent can send from their phone (through the optional Discord remote) to control the tablet, and what each one does.
  * Examples:  status   usage   lock now   unlock   extend 30   extend 1h   extend until 8:30pm   limit 90   limit off
- *            bedtime 8pm to 7am   bedtime off   reset time   summary at 9pm   summary now   new day at 6am   settings   help
+ *            bedtime 8pm to 7am   weekend bedtime 9pm to 8am   bedtime off   reset time   summary at 9pm   summary now   new day at 6am   settings   help
  *            volume 40   volume lock   volume off   mute
  * A word that is a command but has something wrong after it is answered with how to write it; ordinary chat is ignored.
  */
@@ -25,7 +25,7 @@ object RemoteCommands {
         data class ExtendUntil(val hour: Int, val minute: Int) : Command()
         data class Limit(val minutes: Int?) : Command()      // null = no daily limit
         /** [startMin] / [endMin] are minutes after midnight; null keeps what is set. */
-        data class Bedtime(val on: Boolean, val startMin: Int?, val endMin: Int?) : Command()
+        data class Bedtime(val on: Boolean, val startMin: Int?, val endMin: Int?, val weekend: Boolean = false) : Command()
         data class SummaryAt(val minuteOfDay: Int) : Command()
         data class DayStart(val minuteOfDay: Int) : Command()
         /** The loudest the media volume may go, in percent; null takes the lock off. */
@@ -67,7 +67,7 @@ object RemoteCommands {
 
     private const val EXTEND_HINT = "Try  extend 30  ·  extend 1h  ·  extend until 8:30pm"
     private const val LIMIT_HINT = "Try  limit 90  ·  limit 2h  ·  limit off  (5 minutes to 12 hours)"
-    private const val BED_HINT = "Try  bedtime 8pm to 7am  ·  bedtime off  ·  bedtime on"
+    private const val BED_HINT = "Try  bedtime 8pm to 7am  ·  weekend bedtime 9pm to 8am  ·  weekend bedtime off  ·  bedtime off  ·  bedtime on"
     private const val SUMMARY_HINT = "Try  summary at 9pm  ·  summary now"
     private const val DAY_HINT = "Try  new day at 6am  (when used time and app use start over; midnight is the usual)"
     private const val VOLUME_HINT = "Try  volume 40  (no louder than 40%)  ·  volume lock  (no louder than it is now)  ·  volume off  ·  mute"
@@ -95,6 +95,8 @@ object RemoteCommands {
             "extend", "more", "add", "give" -> extend(rest) ?: Command.Invalid(EXTEND_HINT)
             "limit", "daily" -> limit(rest) ?: Command.Invalid(LIMIT_HINT)
             "bedtime", "bed", "night" -> bedtime(rest) ?: Command.Invalid(BED_HINT)
+            "weekend", "weekends", "weeknight", "weeknights", "weekday", "weekdays", "school" ->
+                bedtime("$word $rest") ?: if (rest.startsWith("bed")) Command.Invalid(BED_HINT) else unknown(word, prefixed)
             "summary" -> summary(rest) ?: Command.Invalid(SUMMARY_HINT)
             "volume", "vol" -> volume(rest) ?: Command.Invalid(VOLUME_HINT)
             "mute" ->if (rest.isEmpty() || rest in listOf("now", "it", "tablet", "sound")) Command.Volume(0) else Command.Invalid(VOLUME_HINT)
@@ -150,7 +152,25 @@ object RemoteCommands {
      * "bedtime off", "bedtime on", "bedtime 8pm to 7am", "bedtime 8pm-7am", "bedtime start 9pm", "bedtime ends 7:30am".
      * (The older "bedtime 8pm 6h" still works: it ends 6 hours after it starts.)
      */
-    private fun bedtime(rest: String): Command? {
+    private fun bedtime(text: String): Command? {
+        // "weekend" (Friday and Saturday nights) or "weeknights" / "school nights" (the usual times) may come first or after "bedtime"
+        var rest = text.trim()
+        var weekend = false
+        val scope = rest.substringBefore(' ')
+        if (scope in WEEKEND_WORDS || scope in WEEKNIGHT_WORDS) {
+            weekend = scope in WEEKEND_WORDS
+            rest = rest.substringAfter(' ', "").trim()
+            for (w in listOf("nights", "night", "bedtime", "bed")) if (rest == w || rest.startsWith("$w ")) rest = rest.removePrefix(w).trim()
+        }
+        if (rest.isEmpty()) return null
+        val c = bedtimeTimes(rest) ?: return null
+        return if (weekend) c.copy(weekend = true) else c
+    }
+
+    private val WEEKEND_WORDS = setOf("weekend", "weekends", "fri", "friday", "fridays")
+    private val WEEKNIGHT_WORDS = setOf("weeknight", "weeknights", "weekday", "weekdays", "school", "schoolnight", "schoolnights")
+
+    private fun bedtimeTimes(rest: String): Command.Bedtime? {
         if (rest in listOf("off", "none", "no")) return Command.Bedtime(false, null, null)
         if (rest in listOf("on", "yes")) return Command.Bedtime(true, null, null)
         val matches = TIME.findAll(rest).toList()
@@ -223,6 +243,7 @@ object RemoteCommands {
 **Extend playtime** - extend 30 · extend 1h · extend until 8:30pm
 **Daily limit** - limit 90 · limit 2h · limit off
 **Bedtime** - bedtime 8pm to 7am · bedtime off · bedtime on
+**Weekend bedtime** (Fri & Sat nights) - weekend bedtime 9pm to 8am · weekend bedtime off (same as school nights)
 **Start over** - reset time (today's used time back to 0)
 **Daily summary** - summary now · summary at 9pm
 **New day** - new day at 6am (when used time and app use start over)"""
@@ -265,15 +286,27 @@ object RemoteCommands {
             val n = if (c.minutes == null) s.copy(limitOn = false) else s.copy(limitOn = true, limitMinutes = c.minutes)
             Result(n, if (c.minutes == null) "📏 No daily limit now. Used so far today: ${TimeLimit.durationText(s.usedMs)}." else "📏 Daily limit set to ${TimeLimit.durationText(c.minutes * 60_000L)}. ${remaining(n, TimeLimit.state(n, now, tz))}")
         }
-        is Command.Bedtime -> {
+        is Command.Bedtime -> if (c.weekend) {
+            val start = c.startMin ?: s.bedWeekendStartMin
+            val end = c.endMin ?: s.bedWeekendEndMin
+            val n = if (c.on) s.copy(bedOn = true, bedWeekendOn = true, bedWeekendStartMin = start, bedWeekendEndMin = end) else s.copy(bedWeekendOn = false)
+            when {
+                !c.on -> Result(n, "🌙 No separate weekend bedtime - Friday and Saturday nights now follow the usual times. Bedtime: ${TimeLimit.bedText(n)}.")
+                start == end -> Result(s, "🤔 Weekend bedtime can't start and end at the same time. $BED_HINT")
+                n.bedWeekendMinutes < TimeLimit.MIN_BED -> Result(s, "🤔 Weekend bedtime has to last at least ${TimeLimit.MIN_BED} minutes. $BED_HINT")
+                else -> Result(n, "🌙 Weekend bedtime (Friday and Saturday nights): ${TimeLimit.minuteOfDayText(start)} to ${TimeLimit.minuteOfDayText(end)} (${TimeLimit.durationText(n.bedWeekendMinutes * 60_000L)}). Bedtime: ${TimeLimit.bedText(n)}.")
+            }
+        } else {
             val start = c.startMin ?: s.bedStartMin
             val end = c.endMin ?: s.bedEndMin
             val n = s.copy(bedOn = c.on, bedStartMin = start, bedEndMin = end)
+            val nights = if (n.bedWeekendOn) "School nights (Sunday to Thursday)" else "Every night"
             when {
                 !c.on -> Result(n, "🌙 Bedtime lockdown is off.")
                 start == end -> Result(s, "🤔 Bedtime can't start and end at the same time. $BED_HINT")
                 n.bedMinutes < TimeLimit.MIN_BED -> Result(s, "🤔 Bedtime has to last at least ${TimeLimit.MIN_BED} minutes. $BED_HINT")
-                else -> Result(n, "🌙 Bedtime lockdown every night: ${TimeLimit.minuteOfDayText(start)} to ${TimeLimit.minuteOfDayText(end)} (${TimeLimit.durationText(n.bedMinutes * 60_000L)}).")
+                else -> Result(n, "🌙 Bedtime lockdown. $nights: ${TimeLimit.minuteOfDayText(start)} to ${TimeLimit.minuteOfDayText(end)} (${TimeLimit.durationText(n.bedMinutes * 60_000L)})." +
+                    if (n.bedWeekendOn) " Friday and Saturday nights: ${TimeLimit.minuteOfDayText(n.bedWeekendStartMin)} to ${TimeLimit.minuteOfDayText(n.bedWeekendEndMin)}." else "")
             }
         }
         is Command.SummaryAt -> Result(s.copy(summaryMin = c.minuteOfDay), "📊 The daily summary will be sent at ${TimeLimit.minuteOfDayText(c.minuteOfDay)} each day.")
@@ -296,7 +329,7 @@ object RemoteCommands {
     fun settingsText(s: TimeLimit.Settings): String = listOf(
         "⚙️ **Current settings**",
         "Daily limit: " + if (s.limitOn) TimeLimit.durationText(s.limitMinutes * 60_000L) else "none",
-        "Bedtime lockdown: " + if (s.bedOn) "${TimeLimit.minuteOfDayText(s.bedStartMin)} to ${TimeLimit.minuteOfDayText(s.bedEndMin)}" else "off",
+        "Bedtime lockdown: " + TimeLimit.bedText(s),
         "Daily summary sent at: ${TimeLimit.minuteOfDayText(s.summaryMin)}",
         "A new day starts at: ${TimeLimit.minuteOfDayText(s.dayStartMin)}",
         "Volume lock: " + VolumeLock.text(s.volumeMax)

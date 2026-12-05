@@ -179,7 +179,7 @@
 6. Type your Discord user name (or user id) below. Only the people you list are obeyed.
 7. Turn the switch on and tap Send a test message.
 
-Then type in that channel: status, usage, settings, lock now, unlock, extend 30, extend until 8:30pm, limit 90, limit off, bedtime 8pm to 7am, bedtime off, reset time, summary now, summary at 9pm, new day at 6am, help.</string>
+Then type in that channel: status, usage, settings, lock now, unlock, extend 30, extend until 8:30pm, limit 90, limit off, bedtime 8pm to 7am, weekend bedtime 9pm to 8am, bedtime off, reset time, summary now, summary at 9pm, new day at 6am, help.</string>
     <string name="remote_switch">Listen for commands in Discord</string>
     <string name="remote_tablet_hint">This tablet\'s name (only with several tablets)</string>
     <string name="remote_tablet_bad">\"%s\" can\'t be a tablet name because it is also a command. Pick another, like the child\'s name.</string>
@@ -200,6 +200,13 @@ Then type in that channel: status, usage, settings, lock now, unlock, extend 30,
     <string name="bed_end_button">Tablet wakes up at %1$s - tap to change</string>
     <string name="bed_length_value">Locked for %1$s every night</string>
     <string name="bed_end_button_title">When does the tablet wake up?</string>
+    <string name="bed_length_value_weeknights">Locked for %1$s on school nights (Sunday to Thursday)</string>
+    <string name="bed_weekend_switch">Different bedtime on weekends (Friday and Saturday nights)</string>
+    <string name="bed_weekend_start_button">Weekend bedtime at %1$s - tap to change</string>
+    <string name="bed_weekend_end_button">Weekend wake-up at %1$s - tap to change</string>
+    <string name="bed_weekend_length_value">Locked for %1$s on Friday and Saturday nights</string>
+    <string name="bed_weekend_start_title">Weekend bedtime starts at</string>
+    <string name="bed_weekend_end_title">On weekends the tablet wakes up at</string>
     <string name="summary_time_title">Send the daily summary at</string>
     <string name="day_start_title">A new day starts at</string>
     <string name="bed_same_time">Bedtime and wake-up can\'t be the same time</string>

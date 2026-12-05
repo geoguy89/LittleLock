@@ -11,7 +11,8 @@ import java.util.TimeZone
  *
  *  - extended: until the chosen time everything is open, whatever else is set
  *  - locked now: the tablet stays locked until the parent extends or unlocks it
- *  - bedtime: every night from the start time until the morning time everything is off (on by default: 8 PM until 7 AM)
+ *  - bedtime: every night from the start time until the morning time everything is off (on by default: 8 PM until 7 AM);
+ *    Friday and Saturday nights can have their own, later times (off by default)
  *  - daily limit: when the minutes used today reach the limit the tablet locks (and stays locked until tomorrow or an extension)
  */
 object TimeLimit {
@@ -29,10 +30,42 @@ object TimeLimit {
         val bedEndMin: Int = DEFAULT_BED_END,                // minutes after midnight: the tablet wakes up at this time
         val summaryMin: Int = DEFAULT_SUMMARY,               // minutes after midnight: when the daily summary goes to Discord
         val dayStartMin: Int = 0,                            // minutes after midnight: when "today" (used time, app use) starts over
-        val volumeMax: Int = VolumeLock.OFF                  // the loudest the media volume may go, in percent (OFF = no volume lock); tablet-wide
+        val volumeMax: Int = VolumeLock.OFF,                 // the loudest the media volume may go, in percent (OFF = no volume lock); tablet-wide
+        val bedWeekendOn: Boolean = false,                   // Friday and Saturday nights have their own times (else every night is the same)
+        val bedWeekendStartMin: Int = DEFAULT_WEEKEND_START,
+        val bedWeekendEndMin: Int = DEFAULT_WEEKEND_END
     ) {
         /** How long the nightly lockdown lasts, from the start time to the morning time (across midnight if need be). */
-        val bedMinutes: Int get() = (bedEndMin - bedStartMin + 24 * 60) % (24 * 60)
+        val bedMinutes: Int get() = span(bedStartMin, bedEndMin)
+
+        /** How long the Friday / Saturday night lockdown lasts. */
+        val bedWeekendMinutes: Int get() = span(bedWeekendStartMin, bedWeekendEndMin)
+    }
+
+    private fun span(start: Int, end: Int) = (end - start + 24 * 60) % (24 * 60)
+
+    /** A night is a weekend night when it starts on a Friday or a Saturday (no school the next morning). */
+    fun isWeekendNight(dayOfWeek: Int): Boolean = dayOfWeek == Calendar.FRIDAY || dayOfWeek == Calendar.SATURDAY
+
+    enum class BedProblem { SAME_TIME, TOO_SHORT }
+
+    /** Why a bedtime of [start] to [end] can't be used, or null when it is fine. */
+    fun bedProblem(start: Int, end: Int): BedProblem? = when {
+        start == end -> BedProblem.SAME_TIME
+        span(start, end) < MIN_BED -> BedProblem.TOO_SHORT
+        else -> null
+    }
+
+    /** The first problem with either bedtime that is in use, or null. */
+    fun bedProblem(s: Settings): BedProblem? = if (!s.bedOn) null
+        else bedProblem(s.bedStartMin, s.bedEndMin) ?: if (s.bedWeekendOn) bedProblem(s.bedWeekendStartMin, s.bedWeekendEndMin) else null
+
+    /** "8:00 PM to 7:00 AM every night", or with weekend times "8:00 PM to 7:00 AM Sun-Thu nights, 9:00 PM to 8:00 AM Fri & Sat nights". */
+    fun bedText(s: Settings): String {
+        if (!s.bedOn) return "off"
+        val week = "${minuteOfDayText(s.bedStartMin)} to ${minuteOfDayText(s.bedEndMin)}"
+        if (!s.bedWeekendOn) return "$week every night"
+        return "$week Sun-Thu nights, ${minuteOfDayText(s.bedWeekendStartMin)} to ${minuteOfDayText(s.bedWeekendEndMin)} Fri & Sat nights"
     }
 
     /** [bedEndsAt] is when the nightly lockdown ends while it is the reason for the lock (else 0). */
@@ -43,26 +76,30 @@ object TimeLimit {
     const val DEFAULT_BED_START = 20 * 60
     const val DEFAULT_BED_END = 7 * 60
     const val DEFAULT_SUMMARY = 23 * 60 + 59
+    const val DEFAULT_WEEKEND_START = 21 * 60
+    const val DEFAULT_WEEKEND_END = 8 * 60
     const val MIN_BED = 30
     const val MAX_BED = 23 * 60
 
     /** When the nightly lockdown that covers [now] ends, or 0 when [now] is not inside one. */
     fun bedEnd(s: Settings, now: Long, tz: TimeZone = TimeZone.getDefault()): Long {
         if (!s.bedOn) return 0L
-        val len = s.bedMinutes.coerceIn(MIN_BED, MAX_BED) * 60_000L
-        val start = s.bedStartMin.coerceIn(0, 24 * 60 - 1)
+        var end = 0L
         for (dayOffset in intArrayOf(0, -1)) {                      // tonight's window, or last night's that runs past midnight
             val c = Calendar.getInstance(tz)
             c.timeInMillis = now
             c.add(Calendar.DAY_OF_YEAR, dayOffset)
+            val weekend = s.bedWeekendOn && isWeekendNight(c.get(Calendar.DAY_OF_WEEK))
+            val start = (if (weekend) s.bedWeekendStartMin else s.bedStartMin).coerceIn(0, 24 * 60 - 1)
+            val len = (if (weekend) s.bedWeekendMinutes else s.bedMinutes).coerceIn(MIN_BED, MAX_BED) * 60_000L
             c.set(Calendar.HOUR_OF_DAY, start / 60)
             c.set(Calendar.MINUTE, start % 60)
             c.set(Calendar.SECOND, 0)
             c.set(Calendar.MILLISECOND, 0)
             val begin = c.timeInMillis
-            if (now >= begin && now < begin + len) return begin + len
+            if (now >= begin && now < begin + len) end = maxOf(end, begin + len)    // two nights can overlap: the later end wins
         }
-        return 0L
+        return end
     }
 
     fun state(s: Settings, now: Long, tz: TimeZone = TimeZone.getDefault()): State {

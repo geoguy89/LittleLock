@@ -15,7 +15,7 @@ LittleLock is an Android launcher that replaces the default home screen on a chi
 - **Accessibility Monitoring** — Detects when accessibility services are disabled (e.g. by a child trying to bypass the lock)
 - **Boot Receiver** — Automatically re-applies the lock after device reboot
 - **Daily Summary Reports** — Sends a daily digest to Discord listing every app used, for how long and how often (kept on the tablet, so a day offline is still complete)
-- **Bedtime Lockdown** — Locks every night between a start time and a morning wake-up time you choose (e.g. 8 PM to 7 AM); a parent can extend playtime from the lock screen with the PIN
+- **Bedtime Lockdown** — Locks every night between a start time and a morning wake-up time you choose (e.g. 8 PM to 7 AM), with optional separate weekend times for Friday and Saturday nights; a parent can extend playtime from the lock screen with the PIN
 - **Wrong-PIN Alerts** — Discord note when a wrong PIN is typed, saying if it happened during bedtime
 - **In-app Updates** — Parent Settings → App updates checks this repo's latest GitHub release and installs it
 - **No External Servers** — All data stays on-device; the only outbound calls are your Discord webhook and GitHub (for update checks)
@@ -245,6 +245,11 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - Step-by-step Discord bot instructions in Settings (Developer Portal > OAuth2 > URL Generator, tick "bot", View Channels / Send Messages / Read Message History).
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
+
+## 1.12.0
+
+- **Weekend bedtime**: Friday and Saturday nights can have their own bedtime and wake-up time (Settings > Screen time > "Different bedtime on weekends"), e.g. 9 PM to 8 AM, while school nights (Sunday to Thursday) keep the usual times. Off by default, so nothing changes until it is turned on. Works per child too.
+- From Discord: `weekend bedtime 9pm to 8am`, `weekend bedtime off` (back to the same times every night); `school nights bedtime 7:30pm to 7am` sets the usual times. `settings` shows both.
 
 ## 1.11.0
 

@@ -37,6 +37,9 @@ object Preferences {
     private const val KEY_BED_START = "bed_start_min"
     private const val KEY_BED_MINUTES = "bed_minutes"       // before 1.8: how long it lasted; now only read to carry that over
     private const val KEY_BED_END = "bed_end_min"
+    private const val KEY_BED_WKND_ON = "bed_weekend_on"
+    private const val KEY_BED_WKND_START = "bed_weekend_start_min"
+    private const val KEY_BED_WKND_END = "bed_weekend_end_min"
     private const val KEY_SUMMARY_MIN = "summary_min"
     private const val KEY_DAY_START = "day_start_min"
     private const val KEY_VOLUME_MAX = "volume_max_pct"
@@ -196,7 +199,8 @@ object Preferences {
             limitOn = t.limitOn, limitMinutes = t.limitMinutes,
             usedMs = if (child.usedDay == today(context, now)) t.usedMs else 0L,
             forceLock = t.forceLock, extendedUntil = t.extendedUntil,
-            bedOn = t.bedOn, bedStartMin = t.bedStartMin, bedEndMin = t.bedEndMin
+            bedOn = t.bedOn, bedStartMin = t.bedStartMin, bedEndMin = t.bedEndMin,
+            bedWeekendOn = t.bedWeekendOn, bedWeekendStartMin = t.bedWeekendStartMin, bedWeekendEndMin = t.bedWeekendEndMin
         )
     }
 
@@ -229,7 +233,10 @@ object Preferences {
                         else TimeLimit.DEFAULT_BED_END,
             summaryMin = summaryMin(p),
             dayStartMin = p.getInt(KEY_DAY_START, 0),
-            volumeMax = VolumeLock.clean(p.getInt(KEY_VOLUME_MAX, VolumeLock.OFF))
+            volumeMax = VolumeLock.clean(p.getInt(KEY_VOLUME_MAX, VolumeLock.OFF)),
+            bedWeekendOn = p.getBoolean(KEY_BED_WKND_ON, false),
+            bedWeekendStartMin = p.getInt(KEY_BED_WKND_START, TimeLimit.DEFAULT_WEEKEND_START),
+            bedWeekendEndMin = p.getInt(KEY_BED_WKND_END, TimeLimit.DEFAULT_WEEKEND_END)
         )
     }
 
@@ -252,6 +259,9 @@ object Preferences {
             .putBoolean(KEY_BED_ON, s.bedOn)
             .putInt(KEY_BED_START, s.bedStartMin.coerceIn(0, 24 * 60 - 1))
             .putInt(KEY_BED_END, s.bedEndMin.coerceIn(0, 24 * 60 - 1))
+            .putBoolean(KEY_BED_WKND_ON, s.bedWeekendOn)
+            .putInt(KEY_BED_WKND_START, s.bedWeekendStartMin.coerceIn(0, 24 * 60 - 1))
+            .putInt(KEY_BED_WKND_END, s.bedWeekendEndMin.coerceIn(0, 24 * 60 - 1))
             .putInt(KEY_SUMMARY_MIN, s.summaryMin.coerceIn(0, 24 * 60 - 1))
             .putInt(KEY_DAY_START, s.dayStartMin.coerceIn(0, 24 * 60 - 1))
             .putInt(KEY_VOLUME_MAX, VolumeLock.clean(s.volumeMax))

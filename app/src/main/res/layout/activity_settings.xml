@@ -248,6 +248,36 @@
                     android:layout_marginBottom="4dp"
                     android:textColor="@color/littlelock_text_secondary" />
 
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/cbBedWeekend"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/bed_weekend_switch" />
+
+                <LinearLayout
+                    android:id="@+id/llBedWeekend"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical">
+
+                    <Button
+                        android:id="@+id/btnBedWeekendStart"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <Button
+                        android:id="@+id/btnBedWeekendEnd"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content" />
+
+                    <TextView
+                        android:id="@+id/tvBedWeekendValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:textColor="@color/littlelock_text_secondary" />
+                </LinearLayout>
+
                 <Button
                     android:id="@+id/btnExtendTime"
                     android:layout_width="match_parent"
