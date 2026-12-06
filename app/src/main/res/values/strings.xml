@@ -70,6 +70,10 @@
     <string name="pin_mismatch">PINs do not match. Try again.</string>
     <string name="pin_enter">Enter</string>
     <string name="pin_locked_out">Too many wrong PINs. Try again in %d s.</string>
+    <string name="pin_locked_out_min">Too many wrong PINs. Try again in %d min.</string>
+    <string name="pin_blocked_until">Too many wrong PINs. The PIN pad is off until %1$s - ask a parent.</string>
+    <string name="pin_blocked">Too many wrong PINs. The PIN pad is off until the tablet is unlocked - ask a parent.</string>
+    <string name="settings_shuffle_pin">Shuffle the PIN pad numbers each time (nobody can learn the PIN by watching)</string>
     <string name="pin_clear">Clear</string>
 
     <!-- App Info -->
@@ -159,7 +163,7 @@
     <string name="time_extend_title">Extend playtime by</string>
     <string name="time_extend_option">%1$s more</string>
     <string name="time_extend_until_option">Until a set time…</string>
-    <string name="settings_notif_wrong_pin">Notify on a wrong PIN (also during bedtime)</string>
+    <string name="settings_notif_wrong_pin">Notify about wrong PINs (the first one, when the PIN pad locks, and a summary)</string>
     <string name="day_times_title">Daily summary and new day</string>
     <string name="day_times_explain">The summary lists every app used and for how long. \"A new day\" is when the time used and the app list start over.</string>
     <string name="summary_time_button">Send the daily summary at %1$s - tap to change</string>

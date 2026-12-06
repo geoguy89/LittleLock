@@ -44,14 +44,12 @@ object Preferences {
     private const val KEY_DAY_START = "day_start_min"
     private const val KEY_VOLUME_MAX = "volume_max_pct"
     private const val KEY_NOTIF_WRONG_PIN = "notif_wrong_pin"
+    private const val KEY_SHUFFLE_PIN = "shuffle_pin"
     private const val KEY_REMOTE_ON = "remote_on"
     private const val KEY_DISCORD_TOKEN = "discord_bot_token"
     private const val KEY_DISCORD_CHANNEL = "discord_channel"
     private const val KEY_DISCORD_USERS = "discord_users"
     private const val KEY_DISCORD_LAST = "discord_last_id"
-
-    const val MAX_ATTEMPTS = 5
-    const val LOCKOUT_MS = 30_000L
 
     fun getPrefs(context: Context): SharedPreferences {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -75,6 +73,7 @@ object Preferences {
             .putInt(KEY_FAILED_ATTEMPTS, 0)
             .putLong(KEY_LOCKOUT_UNTIL, 0L)
             .apply()
+        PinGuard.update(context) { PinGuard.clear(it) }
     }
 
     fun verifyPin(context: Context, pin: String): Boolean {
@@ -93,22 +92,6 @@ object Preferences {
         return false
     }
 
-    /** Milliseconds until the PIN can be tried again (0 = now). */
-    fun pinLockoutRemaining(context: Context, now: Long = System.currentTimeMillis()): Long =
-        (getPrefs(context).getLong(KEY_LOCKOUT_UNTIL, 0L) - now).coerceAtLeast(0L)
-
-    /** Counts a wrong PIN; after [MAX_ATTEMPTS] in a row the PIN pad locks for [LOCKOUT_MS]. Returns which wrong try in a row this was. */
-    fun recordFailedPin(context: Context, now: Long = System.currentTimeMillis()): Int {
-        val prefs = getPrefs(context)
-        val failed = prefs.getInt(KEY_FAILED_ATTEMPTS, 0) + 1
-        if (failed >= MAX_ATTEMPTS) {
-            prefs.edit().putInt(KEY_FAILED_ATTEMPTS, 0).putLong(KEY_LOCKOUT_UNTIL, now + LOCKOUT_MS).apply()
-        } else {
-            prefs.edit().putInt(KEY_FAILED_ATTEMPTS, failed).apply()
-        }
-        return failed
-    }
-
     /** Tell the parent in Discord when a wrong PIN is typed. On by default. */
     fun isWrongPinNotifEnabled(context: Context): Boolean = getPrefs(context).getBoolean(KEY_NOTIF_WRONG_PIN, true)
 
@@ -116,8 +99,17 @@ object Preferences {
         getPrefs(context).edit().putBoolean(KEY_NOTIF_WRONG_PIN, on).apply()
     }
 
+    /** The right PIN (or a new one): wrong-PIN lockouts and the "pad off" are cleared - see [PinGuard]. */
     fun resetFailedPins(context: Context) {
         getPrefs(context).edit().putInt(KEY_FAILED_ATTEMPTS, 0).putLong(KEY_LOCKOUT_UNTIL, 0L).apply()
+        PinGuard.update(context) { PinGuard.clear(it) }
+    }
+
+    /** The PIN pad numbers in a new place every time, so nobody learns the PIN by watching (off by default). */
+    fun isShufflePin(context: Context): Boolean = getPrefs(context).getBoolean(KEY_SHUFFLE_PIN, false)
+
+    fun setShufflePin(context: Context, on: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_SHUFFLE_PIN, on).apply()
     }
 
     /** Kid mode on: only allowed apps are shown and other apps are sent back home. On by default. */

@@ -1,6 +1,7 @@
 package com.littlelock.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.TimeZone
@@ -9,21 +10,33 @@ class PinAlertTest {
 
     private val utc = TimeZone.getTimeZone("UTC")
     private val now = 1_800_000_000_000L          // a fixed moment
+    private val bed = TimeLimit.State(true, TimeLimit.Why.BEDTIME, 0L, 0L, now + 8 * 3_600_000L)
+    private val open = TimeLimit.State(false, TimeLimit.Why.OPEN, 0L, 0L)
 
     @Test
-    fun the_alert_says_when_it_happened_and_what_the_tablet_was_doing() {
-        val bed = PinAlert.text(TimeLimit.Why.BEDTIME, 2, false, now, utc)
-        assertTrue(bed, bed.contains("during the bedtime lockdown"))
-        assertTrue(bed.contains("Wrong try 2 in a row."))
-        assertTrue(PinAlert.text(TimeLimit.Why.OPEN, 1, false, now, utc).contains("while the tablet was open"))
-        assertTrue(PinAlert.text(TimeLimit.Why.FORCED, 1, false, now, utc).contains("while the tablet was locked"))
-        assertTrue(PinAlert.text(TimeLimit.Why.LIMIT, 1, false, now, utc).contains("after today's time ran out"))
+    fun the_first_alert_says_when_it_happened_and_what_the_tablet_was_doing() {
+        val t = PinAlert.text(PinGuard.Event.FIRST, PinGuard.State(wrong = 1), bed, now, utc)!!
+        assertTrue(t, t.contains("during the bedtime lockdown"))
+        assertTrue(t.contains("turns off until the lock ends"))
+        assertTrue(PinAlert.text(PinGuard.Event.FIRST, PinGuard.State(wrong = 1), open, now, utc)!!.contains("while the tablet was open"))
     }
 
     @Test
-    fun the_fifth_wrong_try_says_the_pad_is_locked() {
-        val t = PinAlert.text(TimeLimit.Why.OPEN, Preferences.MAX_ATTEMPTS, true, now, utc)
-        assertTrue(t.contains("locked for 30 seconds"))
+    fun only_some_tries_send_a_message() {
+        assertNull(PinAlert.text(PinGuard.Event.NONE, PinGuard.State(wrong = 2), bed, now, utc))
+        val lockout = PinAlert.text(PinGuard.Event.LOCKOUT, PinGuard.State(wrong = 10, lockLenMs = 5 * 60_000L), open, now, utc)!!
+        assertTrue(lockout, lockout.contains("10 wrong PINs in a row") && lockout.contains("locked for 5 min"))
+        val off = PinAlert.text(PinGuard.Event.BLOCKED, PinGuard.State(wrongLocked = 3, blockedUntil = bed.bedEndsAt), bed, now, utc)!!
+        assertTrue(off, off.contains("off until") && off.contains("pin reset"))
+    }
+
+    @Test
+    fun the_summary_counts_the_tries_and_gives_the_times() {
+        val tries = listOf(PinGuard.Try(now, TimeLimit.Why.BEDTIME), PinGuard.Try(now + 35 * 60_000L, TimeLimit.Why.BEDTIME))
+        assertEquals("2 wrong PIN tries between 8:00 AM and 8:35 AM", PinAlert.summary(tries, utc))
+        val list = PinAlert.triesText(PinGuard.State(tries = tries), now, 0L, true, utc)
+        assertTrue(list, list.contains("PIN pad is off") && list.contains("• 8:35 AM - during the bedtime lockdown"))
+        assertTrue(PinAlert.triesText(PinGuard.State(), now, 0L, false, utc).contains("No wrong PINs"))
     }
 
     @Test

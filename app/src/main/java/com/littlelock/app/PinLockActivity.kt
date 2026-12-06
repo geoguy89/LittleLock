@@ -10,8 +10,8 @@ import com.littlelock.app.databinding.ActivityPinLockBinding
 
 /**
  * The parent PIN pad.
- *  - [MODE_ENTER]: checks the PIN, then opens what [EXTRA_NEXT] names (parent settings by default). Five wrong
- *    PINs in a row lock the pad for 30 seconds.
+ *  - [MODE_ENTER]: checks the PIN, then opens what [EXTRA_NEXT] names (parent settings by default). Wrong PINs lock
+ *    the pad for longer each time, and during a lock it turns off after a few (see [PinGuard]).
  *  - [MODE_SET]: the parent types a new PIN twice. Used on first run and from parent settings ("Change PIN").
  *  - With [EXTRA_PROFILE]: the same two modes for one child's own PIN - [MODE_ENTER] signs that child in, [MODE_SET] (parent
  *    only) chooses it. A child's PIN is never the parent's PIN, and never another child's.
@@ -34,6 +34,8 @@ class PinLockActivity : AppCompatActivity() {
     }
 
     private lateinit var binding: ActivityPinLockBinding
+    private var digits: List<android.widget.Button> = emptyList()
+    private var keys: List<Int> = (0..9).toList()    // the number on each key: in order, or shuffled when the parent chose that
     private var enteredPin = ""
     private var mode = MODE_ENTER
     private var next = NEXT_SETTINGS
@@ -63,18 +65,21 @@ class PinLockActivity : AppCompatActivity() {
             mode = MODE_ENTER
         }
 
-        val digits = listOf(binding.btn0, binding.btn1, binding.btn2, binding.btn3, binding.btn4,
+        digits = listOf(binding.btn0, binding.btn1, binding.btn2, binding.btn3, binding.btn4,
             binding.btn5, binding.btn6, binding.btn7, binding.btn8, binding.btn9)
-        digits.forEachIndexed { i, button -> button.setOnClickListener { enterDigit(i.toString()) } }
+        digits.forEachIndexed { i, button -> button.setOnClickListener { enterDigit(keys[i].toString()) } }
+        placeKeys()
+        if (mode == MODE_ENTER) blockedText()?.let { showError(it) }
         binding.btnClear.setOnClickListener { deleteDigit() }
         updatePinDisplay()
     }
 
     fun enterDigit(digit: String) {
         if (mode == MODE_ENTER) {
-            val wait = Preferences.pinLockoutRemaining(this)
-            if (wait > 0) {
-                showError(getString(R.string.pin_locked_out, (wait + 999) / 1000))
+            blockedText()?.let {
+                enteredPin = ""
+                updatePinDisplay()
+                showError(it)
                 return
             }
         }
@@ -154,8 +159,10 @@ class PinLockActivity : AppCompatActivity() {
                 val child = profile
                 if (child != null) {
                     // the parent's own PIN opens any child's profile too (a forgotten PIN never locks a child out)
-                    if (Profiles.verifyPin(this, child.id, pin) || (Preferences.isPinSet(this) && Preferences.verifyPin(this, pin))) {
-                        Preferences.resetFailedPins(this)
+                    val parentPin = Preferences.isPinSet(this) && Preferences.verifyPin(this, pin)
+                    if (parentPin || Profiles.verifyPin(this, child.id, pin)) {
+                        // only the parent's PIN clears the wrong-PIN count: a child's own PIN must not reset guesses at the parent's
+                        if (parentPin) Preferences.resetFailedPins(this)
                         Profiles.signIn(this, child.id)
                         setResult(RESULT_OK)
                         finish()
@@ -172,11 +179,33 @@ class PinLockActivity : AppCompatActivity() {
                     done()
                     return
                 }
-                PinAlert.send(this, Preferences.recordFailedPin(this))
-                showError(getString(R.string.pin_error_wrong))
+                PinAlert.wrongPin(this)
+                placeKeys()
+                showError(blockedText() ?: getString(R.string.pin_error_wrong))
             }
         }
         updatePinDisplay()
+    }
+
+    /** The digits on the keys: shuffled (when the parent turned that on) each time the pad opens and after every wrong PIN. */
+    private fun placeKeys() {
+        keys = if (mode == MODE_ENTER && Preferences.isShufflePin(this)) (0..9).shuffled() else (0..9).toList()
+        digits.forEachIndexed { i, b -> b.text = keys[i].toString() }
+    }
+
+    /** Why the pad takes no PIN right now (turned off for the rest of the lock, or a lockout running), or null. */
+    private fun blockedText(): String? {
+        val now = System.currentTimeMillis()
+        val lock = TimeLimit.state(Preferences.timeSettings(this, now), now)
+        val s = PinGuard.load(this)
+        if (PinGuard.isBlocked(s, now, lock)) {
+            return if (s.blockedUntil == Long.MAX_VALUE) getString(R.string.pin_blocked)
+                   else getString(R.string.pin_blocked_until, TimeLimit.clockText(s.blockedUntil))
+        }
+        val wait = PinGuard.lockoutRemaining(s, PinGuard.Clock.now(this))
+        if (wait <= 0) return null
+        return if (wait < 60_000L) getString(R.string.pin_locked_out, (wait + 999) / 1000)
+               else getString(R.string.pin_locked_out_min, ((wait + 59_999) / 60_000).toInt())
     }
 
     private fun done() {

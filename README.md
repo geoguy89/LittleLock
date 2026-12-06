@@ -246,6 +246,14 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.13.0 - stops PIN guessing
+
+- **Growing lockouts**: every 5 wrong PINs lock the PIN pad for longer - 1 minute, then 5, 15, and 60 minutes each time. Waiting out a lockout does not start the count over; only the parent's PIN, `pin reset` from Discord, or a whole day with no wrong PIN does. A child's own PIN no longer clears it.
+- **Pad off during a lock**: during bedtime (or while locked, or after time is up), 3 wrong PINs turn the PIN pad off until the lock ends - the morning, for bedtime. The tablet says "ask a parent". You can still open it from Discord (`extend 30`, `unlock`) or turn the pad back on with `pin reset`.
+- **Fewer, better Discord alerts**: one for the first wrong PIN, one each time the pad locks or turns off, and a summary when the lock ends. `pin tries` lists the last day's wrong PINs.
+- **Clock-proof**: lockouts run on the tablet's own running time, so changing the time of day does not end one early.
+- **Shuffled PIN pad** (optional, Settings > Tablet): the numbers move every time the pad opens and after each wrong PIN, so nobody learns the PIN by watching.
+
 ## 1.12.0
 
 - **Weekend bedtime**: Friday and Saturday nights can have their own bedtime and wake-up time (Settings > Screen time > "Different bedtime on weekends"), e.g. 9 PM to 8 AM, while school nights (Sunday to Thursday) keep the usual times. Off by default, so nothing changes until it is turned on. Works per child too.

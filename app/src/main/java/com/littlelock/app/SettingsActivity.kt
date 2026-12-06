@@ -172,6 +172,8 @@ class SettingsActivity : AppCompatActivity() {
         binding.cbBlockShade.isChecked = Preferences.isBlockShade(this)
         binding.cbStopMedia.isChecked = Preferences.isStopMedia(this)
         binding.cbStopMedia.setOnCheckedChangeListener { _, on -> Preferences.setStopMedia(this, on) }
+        binding.cbShufflePin.isChecked = Preferences.isShufflePin(this)
+        binding.cbShufflePin.setOnCheckedChangeListener { _, on -> Preferences.setShufflePin(this, on) }
         binding.etDiscordToken.setText(Preferences.getDiscordToken(this))
         binding.etDiscordChannel.setText(Preferences.getDiscordChannel(this))
         binding.etDiscordUsers.setText(Preferences.getDiscordUsers(this))

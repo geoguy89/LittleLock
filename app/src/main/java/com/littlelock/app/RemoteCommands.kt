@@ -38,6 +38,8 @@ object RemoteCommands {
         data class Block(val app: String) : Command()
         data class Allow(val app: String) : Command()
         object Apps : Command()
+        /** PIN guessing: [reset] clears lockouts and turns the pad back on; otherwise the wrong tries of the last day. */
+        data class Pin(val reset: Boolean) : Command()
         /** A command word with something wrong after it: [hint] shows how to write it. */
         data class Invalid(val hint: String) : Command()
     }
@@ -50,7 +52,7 @@ object RemoteCommands {
 
     /** Commands that only ask: safe for every tablet in the channel to answer. */
     fun isQuestion(c: Command): Boolean = c in listOf(Command.Status, Command.Usage, Command.ShowSettings, Command.Help, Command.SummaryNow,
-        Command.VolumeShow, Command.Apps, Command.WebFilter(null))
+        Command.VolumeShow, Command.Apps, Command.WebFilter(null), Command.Pin(false))
 
     /** Something to do besides changing the settings. */
     enum class Action { SEND_SUMMARY_NOW }
@@ -72,6 +74,7 @@ object RemoteCommands {
     private const val DAY_HINT = "Try  new day at 6am  (when used time and app use start over; midnight is the usual)"
     private const val VOLUME_HINT = "Try  volume 40  (no louder than 40%)  ·  volume lock  (no louder than it is now)  ·  volume off  ·  mute"
     private const val APP_HINT = "Try  allow youtube  ·  block youtube  ·  allowed"
+    private const val PIN_HINT = "Try  pin tries  (wrong PINs today)  ·  pin reset  (turn the PIN pad back on)"
     private val PERCENT = Regex("""^(\d{1,3})\s*(?:%|percent|pct)?$""")
 
     /** What the message asks for, or null when it is not a command (so ordinary chat in the channel is ignored). */
@@ -106,6 +109,7 @@ object RemoteCommands {
             "block" -> if (rest.isEmpty()) Command.Invalid(APP_HINT) else Command.Block(rest)
             "allow", "unblock" -> if (rest.isEmpty()) Command.Invalid(APP_HINT) else Command.Allow(rest)
             "allowed", "blocked" -> Command.Apps
+            "pin", "pins" -> pin(rest) ?: Command.Invalid(PIN_HINT)
             "newday", "dayreset", "rollover" -> dayStart(rest) ?: Command.Invalid(DAY_HINT)
             "new" -> if (rest.startsWith("day")) dayStart(rest.removePrefix("day").trim()) ?: Command.Invalid(DAY_HINT) else unknown(word, prefixed)
             "day" -> if (rest.startsWith("start") || rest.startsWith("reset")) dayStart(rest.substringAfter(' ', "").trim()) ?: Command.Invalid(DAY_HINT) else unknown(word, prefixed)
@@ -115,6 +119,12 @@ object RemoteCommands {
 
     /** An unknown first word is only answered when it was clearly meant as a command (a "!" in front). */
     private fun unknown(word: String, prefixed: Boolean): Command? = if (prefixed) Command.Invalid("I don't know \"$word\". Send  help  for the list.") else null
+
+    private fun pin(rest: String): Command? = when (rest) {
+        "reset", "unlock", "clear", "on" -> Command.Pin(true)
+        "", "tries", "try", "attempts", "log", "status", "?" -> Command.Pin(false)
+        else -> null
+    }
 
     private fun filter(rest: String): Command = when (rest) {
         "on", "yes" -> Command.WebFilter(true)
@@ -239,6 +249,7 @@ object RemoteCommands {
 **Volume lock** - volume 40 (no louder than 40%) · volume lock (no louder than now) · mute · volume off
 **Apps** - allow youtube · block youtube · allowed (which apps are open)
 **Web filter** - filter on · filter off
+**PIN pad** - pin tries (wrong PINs today) · pin reset (clear a lockout, turn the pad back on)
 **Several tablets** - put the tablet's name first: max lock now · all lock now
 **Extend playtime** - extend 30 · extend 1h · extend until 8:30pm
 **Daily limit** - limit 90 · limit 2h · limit off
@@ -251,7 +262,7 @@ object RemoteCommands {
     /** Applies [c] to the screen-time [s] at time [now]; returns the new settings and the answer to send back. */
     fun apply(s: TimeLimit.Settings, c: Command, now: Long, tz: TimeZone = TimeZone.getDefault(), launches: Int = 0, apps: String = "",
               volumeNow: Int = VolumeLock.OFF, tablet: Tablet? = null): Result = when (c) {
-        is Command.WebFilter, is Command.Block, is Command.Allow, Command.Apps -> Result(s, tablet?.run(c) ?: "🤔 That can't be changed from here.")
+        is Command.WebFilter, is Command.Block, is Command.Allow, Command.Apps, is Command.Pin -> Result(s, tablet?.run(c) ?: "🤔 That can't be changed from here.")
         Command.VolumeShow -> Result(s, volumeText(s, volumeNow))
         Command.VolumeHere ->
             if (volumeNow == VolumeLock.OFF) Result(s, "🤔 I couldn't read the tablet's volume. Send a number instead, like  volume 40.")

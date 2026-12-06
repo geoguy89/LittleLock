@@ -2,17 +2,29 @@ package com.littlelock.app
 
 import android.content.Context
 
-/** The Discord commands that change the tablet itself rather than its screen time: which apps are open, and the web filter. */
+/** The Discord commands that change the tablet itself rather than its screen time: which apps are open, the web filter and the PIN pad. */
 class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
 
     override fun run(c: RemoteCommands.Command): String = when (c) {
         is RemoteCommands.Command.WebFilter -> filter(c.on)
         is RemoteCommands.Command.Block -> change(c.app, open = false)
         is RemoteCommands.Command.Allow -> change(c.app, open = true)
+        is RemoteCommands.Command.Pin -> pin(c.reset)
         else -> appsText()
     }
 
     override fun settingsText(): String = "Web filter: ${filterState()}\n${appsText()}"
+
+    private fun pin(reset: Boolean): String {
+        val now = System.currentTimeMillis()
+        val lock = TimeLimit.state(Preferences.timeSettings(context, now), now)
+        if (reset) {
+            Preferences.resetFailedPins(context)
+            return "🔑 The PIN pad is back on and its lockouts are cleared." + if (lock.locked) " (The tablet itself is still locked - send  extend 30  or  unlock  to open it.)" else ""
+        }
+        val s = PinGuard.load(context)
+        return PinAlert.triesText(s, now, PinGuard.lockoutRemaining(s, PinGuard.Clock.now(context)), PinGuard.isBlocked(s, now, lock))
+    }
 
     private fun filterState(): String = when {
         !WebFilter.isOn(context) -> "off"

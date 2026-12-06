@@ -33,14 +33,25 @@ class PreferencesTest {
     }
 
     @Test
-    fun five_wrong_pins_lock_the_pad_for_thirty_seconds() {
+    fun the_pin_guard_is_saved_and_read_back() {
+        val c = PinGuard.Clock(1_000_000L, 5_000L, 1)
+        val bed = TimeLimit.State(true, TimeLimit.Why.BEDTIME, 0L, 0L, 9_000_000L)
+        val s = (1..6).fold(PinGuard.State()) { a, _ -> PinGuard.wrong(a, c, bed).first }
+        PinGuard.save(context, s)
+        assertEquals(s, PinGuard.load(context))
+        assertEquals(PinGuard.State(), PinGuard.parse("not json"))
+    }
+
+    @Test
+    fun the_parents_pin_or_a_new_pin_clears_wrong_pin_lockouts() {
         Preferences.setPin(context, "4821")
-        val now = 1_000_000L
-        repeat(Preferences.MAX_ATTEMPTS - 1) { Preferences.recordFailedPin(context, now) }
-        assertEquals(0L, Preferences.pinLockoutRemaining(context, now))
-        Preferences.recordFailedPin(context, now)
-        assertEquals(Preferences.LOCKOUT_MS, Preferences.pinLockoutRemaining(context, now))
-        assertEquals(0L, Preferences.pinLockoutRemaining(context, now + Preferences.LOCKOUT_MS))
+        val c = PinGuard.Clock(1_000_000L, 5_000L, 1)
+        val open = TimeLimit.State(false, TimeLimit.Why.OPEN, 0L, 0L)
+        PinGuard.update(context) { s -> (1..PinGuard.PER_ROUND).fold(s) { a, _ -> PinGuard.wrong(a, c, open).first } }
+        assertTrue(PinGuard.lockoutRemaining(PinGuard.load(context), c) > 0)
+        Preferences.resetFailedPins(context)
+        assertEquals(0L, PinGuard.lockoutRemaining(PinGuard.load(context), c))
+        assertEquals(PinGuard.PER_ROUND, PinGuard.load(context).tries.size)      // the list stays for the summary
     }
 
     @Test
