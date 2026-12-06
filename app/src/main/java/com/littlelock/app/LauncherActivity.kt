@@ -78,6 +78,8 @@ class LauncherActivity : AppCompatActivity() {
         refresh()
         syncKiosk()
         closeApps()
+        hideSystemBar()
+        AppClearer.service?.updateNavBar()             // LittleLock's own Back / Home bar back at once (not on the next tick)
     }
 
     /**
@@ -101,6 +103,13 @@ class LauncherActivity : AppCompatActivity() {
             }.start()
         }, 600)
     }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) hideSystemBar()
+    }
+
+    private fun hideSystemBar() = NavBar.hideSystemBarIn(this)
 
     /** With the device-owner lockdown set up: on while kid mode is on and the parent is out, lifted otherwise. */
     private fun syncKiosk() {

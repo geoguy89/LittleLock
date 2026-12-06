@@ -121,6 +121,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         // LittleLock itself is in front again: the cover that hid the other app can go
         if (packageName == this.packageName) {
             if (cover != null) handler.postDelayed({ hideCover() }, 450)
+            updateNavBar()                                // the bar shows on LittleLock's own screens, whatever the system's bar does
             appInFront = null
             lastPackageName = null          // the next app opened from the home screen is a new opening, even the same one again
             return
@@ -291,7 +292,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         handler.removeCallbacks(timeTick)
         hideCover()
         removeShield()
-        navBar.remove()
+        navBar.update(false)                         // the bar and its probe
         try { unregisterReceiver(screenOff) } catch (_: IllegalArgumentException) {}
         VolumeLock.unwatch(this, volumeWatch)
         volumeWatch = null
@@ -302,8 +303,10 @@ class AccessibilityMonitorService : AccessibilityService() {
     // ------------------------------------------------------------------ clear apps
 
     /**
-     * Closes every app the child had running, except LittleLock (see [AppClearer]). As device owner it is instant; otherwise Recents
-     * is opened behind the cover, its "Clear all" pressed (scrolling to it if need be), and the home screen comes back.
+     * Closes every app the child had running, except LittleLock (see [AppClearer]). As device owner it is instant. Otherwise Recents
+     * is opened (in plain sight: a cover over it would hide it from this service too) and its "Clear all" pressed - scrolling to it if
+     * need be - or, where there is no such button, each app's own "close" in Recents. If neither can be found, the parent gets a
+     * description of what Recents showed, in Discord, so the tablet can be supported.
      */
     fun clearApps() {
         if (clearing) return
@@ -314,35 +317,66 @@ class AccessibilityMonitorService : AccessibilityService() {
         }
         AppClearer.killBackground(this, apps)
         clearing = true
-        showCover()
-        handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_RECENTS) }, 150)
-        handler.postDelayed({ clearStep(0) }, 900)
+        hideCover()
+        handler.removeCallbacks(clearTimeout)
+        handler.postDelayed(clearTimeout, 20_000L)
+        performGlobalAction(GLOBAL_ACTION_RECENTS)
+        handler.postDelayed({ clearStep(0, closed = 0) }, 900)
     }
 
-    private fun clearStep(attempt: Int) {
+    private val clearTimeout = Runnable { if (clearing) clearDone(AppClearer.Outcome.NOT_FOUND) }
+
+    /** The roots of the windows on screen (Recents is an app window on most tablets, a system one on some), not LittleLock's own. */
+    private fun recentsRoots(): List<AccessibilityNodeInfo> =
+        (try { windows.sortedBy { if (it.type == AccessibilityWindowInfo.TYPE_APPLICATION) 0 else 1 }.mapNotNull { it.root } } catch (e: Exception) { emptyList() } +
+            listOfNotNull(rootInActiveWindow))
+            .filter { it.packageName?.toString() != packageName }
+
+    /** One look at Recents: press "Clear all" if it is there, else close one app, else scroll; up to [AppClearer.MAX_STEPS] looks. */
+    private fun clearStep(attempt: Int, closed: Int) {
         if (!clearing) return
-        showCover()                                         // keeps the cover up (it times out on its own otherwise)
-        val roots = try { windows.mapNotNull { it.root } } catch (e: Exception) { emptyList() } + listOfNotNull(rootInActiveWindow)
+        val roots = recentsRoots()
         val button = roots.firstNotNullOfOrNull { AppClearer.findClearAll(it) }
         if (button != null) {
-            button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            handler.postDelayed({ clearDone() }, 700)
+            button.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)     // Launcher3 scrolls "Clear all" into view for this
+            handler.postDelayed({
+                if (!button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) button.parent?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                handler.postDelayed({ clearDone(AppClearer.Outcome.CLEARED) }, 1500)    // let the "all gone" animation finish first
+            }, 400)
             return
         }
-        if (attempt >= 8) {
-            clearDone()                                     // nothing to clear (Recents is empty), or no button found
+        val close = roots.firstNotNullOfOrNull { AppClearer.findCloseAction(it) }
+        if (close != null) {
+            close.first.performAction(close.second)
+            handler.postDelayed({ clearStep(attempt + 1, closed + 1) }, 450)
             return
         }
-        roots.firstNotNullOfOrNull { AppClearer.findScrollable(it) }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
-        handler.postDelayed({ clearStep(attempt + 1) }, 350)
+        if (attempt >= AppClearer.MAX_STEPS) {
+            clearDone(if (closed > 0) AppClearer.Outcome.CLEARED else AppClearer.Outcome.NOT_FOUND, roots)
+            return
+        }
+        // "Clear all" sits at the far end of the list of apps: scroll one way first, then the other
+        roots.firstNotNullOfOrNull { AppClearer.findScrollable(it) }?.performAction(
+            if (attempt < AppClearer.MAX_STEPS / 2) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        handler.postDelayed({ clearStep(attempt + 1, closed) }, 350)
     }
 
-    private fun clearDone() {
+    private fun clearDone(outcome: AppClearer.Outcome, seen: List<AccessibilityNodeInfo> = emptyList()) {
+        handler.removeCallbacks(clearTimeout)
+        if (outcome == AppClearer.Outcome.NOT_FOUND) {
+            val url = Preferences.getWebhookUrl(this)
+            if (!url.isNullOrEmpty()) {
+                val report = AppClearer.describe(seen.ifEmpty { recentsRoots() })
+                Thread { DiscordWebhookService.sendNote(url, Preferences.titled(this, "🧹 Clear apps"),
+                    "I couldn't find a way to clear Recents on this tablet. What Recents showed (for fixing it):\n$report") }.start()
+            }
+        }
         startActivity(Intent(this, LauncherActivity::class.java).addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         handler.postDelayed({
             clearing = false
-            Toast.makeText(this, R.string.clear_apps_done, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, if (outcome == AppClearer.Outcome.CLEARED) R.string.clear_apps_done else R.string.clear_apps_not_found,
+                Toast.LENGTH_SHORT).show()
         }, 600)
     }
 
@@ -579,8 +613,9 @@ class AccessibilityMonitorService : AccessibilityService() {
     }
 
     /** LittleLock's own Back / Home bar over the system's bottom strip and taskbar, while kid mode is on and the parent is out. */
-    private fun updateNavBar() {
-        navBar.update(NavBar.wanted(Preferences.isOwnNavBar(this), Preferences.isKidMode(this), ParentSession.isUnlocked()))
+    fun updateNavBar() {
+        val ownScreen = appInFront == null              // no app of the child in front: LittleLock's own screens (home, bedtime...)
+        navBar.update(NavBar.wanted(Preferences.isOwnNavBar(this), Preferences.isKidMode(this), ParentSession.isUnlocked()), ownScreen)
     }
 
     /** Puts the shield over the status bar while it is wanted, and takes it away when it isn't. */

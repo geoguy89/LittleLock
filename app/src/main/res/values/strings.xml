@@ -78,8 +78,12 @@
     <string name="settings_close_on_home">Close apps when Home is pressed (nothing is kept in Recents, frees memory)</string>
     <string name="nav_back">Back</string>
     <string name="nav_home">Home</string>
+    <string name="nav_brightness">Screen brightness</string>
+    <string name="settings_brightness">Brightness slider on the Back / Home bar</string>
+    <string name="brightness_allow">Turn on \"Allow modifying system settings\" for LittleLock, then come back.</string>
     <string name="clear_apps_button">Clear apps</string>
     <string name="clear_apps_done">Apps cleared</string>
+    <string name="clear_apps_not_found">Couldn\'t clear the apps on this tablet</string>
     <string name="clear_apps_no_service">LittleLock\'s accessibility service is off, so apps can\'t be cleared.</string>
     <string name="settings_clear_apps">Show a "Clear apps" button on the home screen (closes everything running in the background except LittleLock)</string>
     <string name="visitor_wifi_title">Add Wi-Fi</string>

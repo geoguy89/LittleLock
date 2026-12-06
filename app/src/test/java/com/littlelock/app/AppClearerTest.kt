@@ -7,6 +7,15 @@ import org.junit.Test
 class AppClearerTest {
 
     @Test
+    fun an_app_cards_own_close_action_is_recognised() {
+        assertTrue(AppClearer.isCloseLabel("Close"))
+        assertTrue(AppClearer.isCloseLabel(" Dismiss "))
+        assertTrue(AppClearer.isCloseLabel("Remove from recents"))
+        assertFalse(AppClearer.isCloseLabel("App info"))
+        assertFalse(AppClearer.isCloseLabel(null))
+    }
+
+    @Test
     fun recents_clear_all_is_found_by_its_words_or_its_id() {
         assertTrue(AppClearer.isClearAll("Clear all", null, null))
         assertTrue(AppClearer.isClearAll(" CLEAR ALL ", null, null))

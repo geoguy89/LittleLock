@@ -45,7 +45,8 @@ class PermissionsTest {
             "android.permission.SYSTEM_ALERT_WINDOW",
             "android.permission.PACKAGE_USAGE_STATS",
             "android.permission.GET_TASKS",
-            "android.permission.WRITE_SETTINGS",
+            // (WRITE_SETTINGS is allowed since 1.15.1: the brightness slider on the Back / Home bar. Nothing is granted by
+            // installing - the parent switches "Modify system settings" on for LittleLock themselves, only if they want the slider.)
             "shortService"
         )
 

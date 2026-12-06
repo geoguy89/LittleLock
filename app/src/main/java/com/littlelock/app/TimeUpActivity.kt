@@ -86,6 +86,8 @@ class TimeUpActivity : AppCompatActivity() {
         super.onResume()
         Idle.touch()
         binding.root.postDelayed(recheck, 3000)               // extended from afar (Discord): carry on to the apps
+        NavBar.hideSystemBarIn(this)
+        AppClearer.service?.updateNavBar()
         // the parent extended it (or it was unlocked from afar): back to the apps
         val st = TimeLimit.state(Preferences.timeSettings(this), System.currentTimeMillis())
         if (!st.locked || !Preferences.isKidMode(this)) leave()

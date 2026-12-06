@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- the brightness slider on the Back / Home bar; the parent allows "Modify system settings" once -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
     <!-- when time is up, the apps the child was using are closed (their background processes), not just covered -->
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <!-- updating LittleLock itself from its GitHub releases: on Android 12+ the second permission lets it update without a confirmation screen -->

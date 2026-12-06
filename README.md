@@ -246,12 +246,20 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.15.1 - taskbar, clear apps, brightness
+
+- **Clear apps really clears**: Recents is no longer hidden behind a cover while LittleLock works in it (the cover hid it from LittleLock as well, so "Clear all" was never found). It now presses "Clear all" (bringing it into view first), or closes each app card where there is no such button. If neither works on a tablet, the parent gets a Discord note describing what Recents showed, to fix it with.
+- **Brightness slider** (Settings > Tablet, under "Hide the taskbar"): a sun and a slider at the right end of the Back / Home bar change the screen's brightness. Android needs "Modify system settings" allowed for LittleLock once (turning the option on opens that page); with the device-owner role it isn't needed. The bar now always shows on LittleLock's own screens, so the slider is there on the home screen too.
+- **No taskbar on the home screen**: with "Hide the taskbar" on, LittleLock's home and bedtime screens ask Android to hide its own bar and taskbar altogether - so they stay hidden even if Android briefly closed LittleLock to free memory for a big game (which took LittleLock's bar away with it). Coming back home also puts LittleLock's bar back at once.
+- **The taskbar stays covered**: the Back / Home bar now also covers Android 14's floating taskbar (which hovers above the bottom edge and spans only the middle), and it no longer shrinks once a taskbar has shown, so the recent-app icons can't peek out above it.
+- **The Back / Home bar steps aside in full-screen games**: when a game (Fortnite, say) hides Android's own bar, LittleLock's bar hides too, so it no longer covers the game's buttons. A swipe up from the bottom edge brings Android's bar back - and LittleLock's over it, with Back and Home.
+
 ## 1.15.0 - visitor Wi-Fi, clear apps
 
 - **Visitor Wi-Fi** (Settings > Tablet, on by default): on a sleepover, the other adult **holds the lock button for 3 seconds** (on the home screen or the bedtime page) and gets one screen only - a Wi-Fi name and password. No PIN needed, and no LittleLock or tablet settings are reachable from it. A normal tap still opens the parent PIN pad.
 - LittleLock hands the network to Android: silently when LittleLock is the device owner, otherwise Android shows its own small "Save this network?" window, which is let through kid mode for two minutes (nothing else of the Settings app is).
 - Discord says when a visitor added a network and the tablet is online (the network name only, never the password).
-- **Clear apps button** (Settings > Tablet, off by default): a "Clear apps" button on the home screen closes everything running in the background except LittleLock. With the device-owner role each app is stopped completely and invisibly; otherwise LittleLock opens Recents behind a plain cover, presses its "Clear all", and comes back home (on Android 13 and older it also closes the apps' background processes directly).
+- **Clear apps button** (Settings > Tablet, off by default): a "Clear apps" button on the home screen closes everything running in the background except LittleLock. With the device-owner role each app is stopped completely and invisibly; otherwise LittleLock opens Recents, presses its "Clear all", and comes back home (on Android 13 and older it also closes the apps' background processes directly).
 
 ## 1.14.0 - no taskbar, nothing left running
 

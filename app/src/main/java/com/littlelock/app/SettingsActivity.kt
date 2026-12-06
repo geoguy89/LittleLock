@@ -80,6 +80,24 @@ class SettingsActivity : AppCompatActivity() {
         showUsage()
         showProfiles()
         showVisitor()
+        showBrightness()
+    }
+
+    /** The brightness slider: on once the parent wants it and Android lets LittleLock change the brightness. */
+    private fun showBrightness() {
+        binding.cbBrightness.setOnCheckedChangeListener(null)
+        binding.cbBrightness.isChecked = Brightness.showSlider(this)
+        binding.cbBrightness.setOnCheckedChangeListener { _, on ->
+            Brightness.setSliderOn(this, on)
+            if (on && !Brightness.canSet(this)) {
+                Toast.makeText(this, R.string.brightness_allow, Toast.LENGTH_LONG).show()
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:$packageName")))
+                } catch (e: Exception) {
+                    // no such page on this tablet
+                }
+            }
+        }
     }
 
     /** Visitor Wi-Fi: holding the lock button for 3 seconds adds Wi-Fi (on by default). */
