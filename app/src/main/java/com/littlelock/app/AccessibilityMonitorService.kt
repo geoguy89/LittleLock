@@ -61,6 +61,7 @@ class AccessibilityMonitorService : AccessibilityService() {
     private var lastPackageName: String? = null
     private var lastForeground: String? = null
     private var cover: View? = null
+    private val navBar by lazy { NavBar.Overlay(this) }
     private var lastTick = 0L
     private var timeUpShown = false
     private var killedForLock = false
@@ -91,6 +92,7 @@ class AccessibilityMonitorService : AccessibilityService() {
     private val shieldTick = object : Runnable {
         override fun run() {
             updateShield()
+            updateNavBar()
             handler.postDelayed(this, 2000)
         }
     }
@@ -101,6 +103,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         // windows came or went: is the notification shade / quick settings one of them? (whatever the phone calls it)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
             if (shieldWanted() && shadeWindowOpen()) closeShade()
+            updateNavBar()                           // the taskbar may have grown or come back: cover all of it
             return
         }
 
@@ -276,6 +279,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         handler.removeCallbacks(timeTick)
         hideCover()
         removeShield()
+        navBar.remove()
         try { unregisterReceiver(screenOff) } catch (_: IllegalArgumentException) {}
         VolumeLock.unwatch(this, volumeWatch)
         volumeWatch = null
@@ -513,6 +517,11 @@ class AccessibilityMonitorService : AccessibilityService() {
         } else {
             performGlobalAction(GLOBAL_ACTION_BACK)
         }
+    }
+
+    /** LittleLock's own Back / Home bar over the system's bottom strip and taskbar, while kid mode is on and the parent is out. */
+    private fun updateNavBar() {
+        navBar.update(NavBar.wanted(Preferences.isOwnNavBar(this), Preferences.isKidMode(this), ParentSession.isUnlocked()))
     }
 
     /** Puts the shield over the status bar while it is wanted, and takes it away when it isn't. */

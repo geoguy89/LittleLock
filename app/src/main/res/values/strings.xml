@@ -74,6 +74,10 @@
     <string name="pin_blocked_until">Too many wrong PINs. The PIN pad is off until %1$s - ask a parent.</string>
     <string name="pin_blocked">Too many wrong PINs. The PIN pad is off until the tablet is unlocked - ask a parent.</string>
     <string name="settings_shuffle_pin">Shuffle the PIN pad numbers each time (nobody can learn the PIN by watching)</string>
+    <string name="settings_own_nav">Hide the taskbar (recent and favourite apps): LittleLock shows its own Back and Home buttons instead</string>
+    <string name="settings_close_on_home">Close apps when Home is pressed (nothing is kept in Recents, frees memory)</string>
+    <string name="nav_back">Back</string>
+    <string name="nav_home">Home</string>
     <string name="pin_clear">Clear</string>
 
     <!-- App Info -->

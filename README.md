@@ -246,6 +246,11 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.14.0 - no taskbar, nothing left running
+
+- **Hide the taskbar** (Settings > Tablet, off by default): on tablets that show a taskbar with recent and favourite apps (like the onn ones), LittleLock covers the whole bottom strip in kid mode with its own **Back** and **Home** buttons - no Recents, no taskbar apps. It follows the taskbar if it grows or comes back, and goes away while the parent is signed in. Best with 3-button navigation.
+- **Close apps when Home is pressed** (Settings > Tablet, on by default): back on the LittleLock home screen, the child's apps are stopped and closed to free memory, and apps opened from LittleLock are never kept in Recents.
+
 ## 1.13.0 - stops PIN guessing
 
 - **Growing lockouts**: every 5 wrong PINs lock the PIN pad for longer - 1 minute, then 5, 15, and 60 minutes each time. Waiting out a lockout does not start the count over; only the parent's PIN, `pin reset` from Discord, or a whole day with no wrong PIN does. A child's own PIN no longer clears it.

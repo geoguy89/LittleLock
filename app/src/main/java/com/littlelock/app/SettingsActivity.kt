@@ -174,6 +174,10 @@ class SettingsActivity : AppCompatActivity() {
         binding.cbStopMedia.setOnCheckedChangeListener { _, on -> Preferences.setStopMedia(this, on) }
         binding.cbShufflePin.isChecked = Preferences.isShufflePin(this)
         binding.cbShufflePin.setOnCheckedChangeListener { _, on -> Preferences.setShufflePin(this, on) }
+        binding.cbOwnNav.isChecked = Preferences.isOwnNavBar(this)
+        binding.cbOwnNav.setOnCheckedChangeListener { _, on -> Preferences.setOwnNavBar(this, on) }
+        binding.cbCloseOnHome.isChecked = Preferences.isCloseOnHome(this)
+        binding.cbCloseOnHome.setOnCheckedChangeListener { _, on -> Preferences.setCloseOnHome(this, on) }
         binding.etDiscordToken.setText(Preferences.getDiscordToken(this))
         binding.etDiscordChannel.setText(Preferences.getDiscordChannel(this))
         binding.etDiscordUsers.setText(Preferences.getDiscordUsers(this))

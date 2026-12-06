@@ -72,6 +72,29 @@ class LauncherActivity : AppCompatActivity() {
         if (Preferences.isKidMode(this)) Profiles.tickIdle(this, busy = false)
         refresh()
         syncKiosk()
+        closeApps()
+    }
+
+    /**
+     * Back on the home screen in kid mode: the apps the child was in are closed, so nothing waits in the background (or in Recents)
+     * and the memory is free. Shortly after, once the app has really gone to the background; LittleLock and the keyboards stay.
+     */
+    private fun closeApps() {
+        if (!Preferences.isKidMode(this) || ParentSession.isUnlocked() || !Preferences.isCloseOnHome(this)) return
+        val app = applicationContext
+        MediaStop.stopPlaying(app)                     // a player's background service would keep it going otherwise
+        window.decorView.postDelayed({
+            Thread {
+                val am = app.getSystemService(android.app.ActivityManager::class.java) ?: return@Thread
+                Profiles.allowedEverywhere(app).filter { it != app.packageName }.forEach { pkg ->
+                    try {
+                        am.killBackgroundProcesses(pkg)
+                    } catch (e: Exception) {
+                        // not running, or not ours to close
+                    }
+                }
+            }.start()
+        }, 600)
     }
 
     /** With the device-owner lockdown set up: on while kid mode is on and the parent is out, lifted otherwise. */
@@ -196,6 +219,8 @@ class LauncherActivity : AppCompatActivity() {
             return
         }
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // opened from here, the app never shows in Recents (and Home closes it - see closeApps)
+        if (Preferences.isKidMode(this) && Preferences.isCloseOnHome(this)) intent.addFlags(Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)
         startActivity(intent)
     }
 

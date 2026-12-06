@@ -45,6 +45,8 @@ object Preferences {
     private const val KEY_VOLUME_MAX = "volume_max_pct"
     private const val KEY_NOTIF_WRONG_PIN = "notif_wrong_pin"
     private const val KEY_SHUFFLE_PIN = "shuffle_pin"
+    private const val KEY_OWN_NAV = "own_nav_bar"
+    private const val KEY_CLOSE_ON_HOME = "close_on_home"
     private const val KEY_REMOTE_ON = "remote_on"
     private const val KEY_DISCORD_TOKEN = "discord_bot_token"
     private const val KEY_DISCORD_CHANNEL = "discord_channel"
@@ -110,6 +112,20 @@ object Preferences {
 
     fun setShufflePin(context: Context, on: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_SHUFFLE_PIN, on).apply()
+    }
+
+    /** LittleLock's own Back and Home bar over the system's bottom strip and taskbar, in kid mode (off by default) - see [NavBar]. */
+    fun isOwnNavBar(context: Context): Boolean = getPrefs(context).getBoolean(KEY_OWN_NAV, false)
+
+    fun setOwnNavBar(context: Context, on: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_OWN_NAV, on).apply()
+    }
+
+    /** Back on the home screen, the child's apps are closed and never kept in Recents (on by default). */
+    fun isCloseOnHome(context: Context): Boolean = getPrefs(context).getBoolean(KEY_CLOSE_ON_HOME, true)
+
+    fun setCloseOnHome(context: Context, on: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_CLOSE_ON_HOME, on).apply()
     }
 
     /** Kid mode on: only allowed apps are shown and other apps are sent back home. On by default. */
