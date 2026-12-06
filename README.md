@@ -246,6 +246,13 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.15.0 - visitor Wi-Fi, clear apps
+
+- **Visitor Wi-Fi** (Settings > Tablet, on by default): on a sleepover, the other adult **holds the lock button for 3 seconds** (on the home screen or the bedtime page) and gets one screen only - a Wi-Fi name and password. No PIN needed, and no LittleLock or tablet settings are reachable from it. A normal tap still opens the parent PIN pad.
+- LittleLock hands the network to Android: silently when LittleLock is the device owner, otherwise Android shows its own small "Save this network?" window, which is let through kid mode for two minutes (nothing else of the Settings app is).
+- Discord says when a visitor added a network and the tablet is online (the network name only, never the password).
+- **Clear apps button** (Settings > Tablet, off by default): a "Clear apps" button on the home screen closes everything running in the background except LittleLock. With the device-owner role each app is stopped completely and invisibly; otherwise LittleLock opens Recents behind a plain cover, presses its "Clear all", and comes back home (on Android 13 and older it also closes the apps' background processes directly).
+
 ## 1.14.0 - no taskbar, nothing left running
 
 - **Hide the taskbar** (Settings > Tablet, off by default): on tablets that show a taskbar with recent and favourite apps (like the onn ones), LittleLock covers the whole bottom strip in kid mode with its own **Back** and **Home** buttons - no Recents, no taskbar apps. It follows the taskbar if it grows or comes back, and goes away while the parent is signed in. Best with 3-button navigation.

@@ -79,6 +79,14 @@ class SettingsActivity : AppCompatActivity() {
         showStatus()
         showUsage()
         showProfiles()
+        showVisitor()
+    }
+
+    /** Visitor Wi-Fi: holding the lock button for 3 seconds adds Wi-Fi (on by default). */
+    private fun showVisitor() {
+        binding.cbVisitorWifi.setOnCheckedChangeListener(null)
+        binding.cbVisitorWifi.isChecked = Visitor.isOn(this)
+        binding.cbVisitorWifi.setOnCheckedChangeListener { _, on -> Visitor.setOn(this, on) }
     }
 
     // ------------------------------------------------------------------ what was used today
@@ -178,6 +186,8 @@ class SettingsActivity : AppCompatActivity() {
         binding.cbOwnNav.setOnCheckedChangeListener { _, on -> Preferences.setOwnNavBar(this, on) }
         binding.cbCloseOnHome.isChecked = Preferences.isCloseOnHome(this)
         binding.cbCloseOnHome.setOnCheckedChangeListener { _, on -> Preferences.setCloseOnHome(this, on) }
+        binding.cbClearApps.isChecked = Preferences.isClearAppsButton(this)
+        binding.cbClearApps.setOnCheckedChangeListener { _, on -> Preferences.setClearAppsButton(this, on) }
         binding.etDiscordToken.setText(Preferences.getDiscordToken(this))
         binding.etDiscordChannel.setText(Preferences.getDiscordChannel(this))
         binding.etDiscordUsers.setText(Preferences.getDiscordUsers(this))

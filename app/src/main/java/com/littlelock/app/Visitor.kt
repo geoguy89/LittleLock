@@ -1,0 +1,91 @@
+package com.littlelock.app
+
+import android.content.Context
+import android.app.Activity
+import android.content.Intent
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+
+/**
+ * Visitor Wi-Fi: on a sleepover, the other adult can add their Wi-Fi without the parent's PIN and without reaching LittleLock's
+ * settings or the tablet's. Holding the lock button for [HOLD_MS] opens [VisitorWifiActivity], which can only hand a network to Android.
+ * (A tap still opens the parent's PIN pad.)
+ *
+ * Without the device-owner role Android asks "Save this network?" in a small window of its own (from the Settings app). For a
+ * couple of minutes after the visitor asked, that one window - and nothing else of the Settings app - is let through kid mode.
+ */
+object Visitor {
+
+    private const val KEY_ON = "visitor_wifi_on"
+    const val HOLD_MS = 3_000L
+    const val DIALOG_MS = 2 * 60_000L
+
+    fun isOn(context: Context): Boolean = Preferences.getPrefs(context).getBoolean(KEY_ON, true)
+
+    fun setOn(context: Context, on: Boolean) {
+        Preferences.getPrefs(context).edit().putBoolean(KEY_ON, on).apply()
+    }
+
+    /**
+     * Holding [button] for [HOLD_MS] opens the Wi-Fi screen (when the parent left visitor Wi-Fi on). Letting go sooner is an
+     * ordinary tap; after the hold the tap is swallowed, so the parent's pad does not open as well.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    fun holdToAddWifi(button: View, activity: Activity) {
+        var opened = false
+        val open = Runnable {
+            opened = true
+            button.isPressed = false
+            button.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            activity.startActivity(Intent(activity, VisitorWifiActivity::class.java))
+        }
+        button.setOnTouchListener { v, e ->
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    opened = false
+                    if (isOn(activity)) v.postDelayed(open, HOLD_MS)
+                    false
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.removeCallbacks(open)
+                    opened
+                }
+                else -> opened
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ Android's own "Save this network?" window
+
+    @Volatile private var dialogPackage: String? = null
+    @Volatile private var dialogUntil = 0L
+
+    /** A visitor just asked Android to save a network: its window (from [pkg]) may show for a little while. [now] is elapsedRealtime. */
+    fun allowDialog(pkg: String, now: Long) {
+        dialogPackage = pkg
+        dialogUntil = now + DIALOG_MS
+    }
+
+    fun endDialog() {
+        dialogPackage = null
+        dialogUntil = 0L
+    }
+
+    /** Is this window Android's "Save this network?" that a visitor asked for (and not some other part of the Settings app)? */
+    fun allows(pkg: String?, className: String?, now: Long): Boolean =
+        pkg != null && pkg == dialogPackage && now < dialogUntil && isDialogClass(className)
+
+    fun isDialogClass(className: String?): Boolean = className == null || className.startsWith("android.") ||
+        className.contains("AddAppNetworks", ignoreCase = true) || className.contains("WifiDialog", ignoreCase = true)
+
+    /** Checks what was typed before it goes to Android; null when fine. */
+    fun problem(ssid: String, password: String): Problem? = when {
+        ssid.isBlank() -> Problem.NO_NAME
+        ssid.toByteArray().size > 32 -> Problem.NAME_TOO_LONG
+        password.isNotEmpty() && password.length !in 8..63 -> Problem.BAD_PASSWORD
+        else -> null
+    }
+
+    enum class Problem { NO_NAME, NAME_TOO_LONG, BAD_PASSWORD }
+}

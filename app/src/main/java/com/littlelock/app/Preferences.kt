@@ -47,6 +47,7 @@ object Preferences {
     private const val KEY_SHUFFLE_PIN = "shuffle_pin"
     private const val KEY_OWN_NAV = "own_nav_bar"
     private const val KEY_CLOSE_ON_HOME = "close_on_home"
+    private const val KEY_CLEAR_BUTTON = "clear_apps_button"
     private const val KEY_REMOTE_ON = "remote_on"
     private const val KEY_DISCORD_TOKEN = "discord_bot_token"
     private const val KEY_DISCORD_CHANNEL = "discord_channel"
@@ -126,6 +127,13 @@ object Preferences {
 
     fun setCloseOnHome(context: Context, on: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_CLOSE_ON_HOME, on).apply()
+    }
+
+    /** A "Clear apps" button on the home screen (off by default) - see [AppClearer]. */
+    fun isClearAppsButton(context: Context): Boolean = getPrefs(context).getBoolean(KEY_CLEAR_BUTTON, false)
+
+    fun setClearAppsButton(context: Context, on: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_CLEAR_BUTTON, on).apply()
     }
 
     /** Kid mode on: only allowed apps are shown and other apps are sent back home. On by default. */

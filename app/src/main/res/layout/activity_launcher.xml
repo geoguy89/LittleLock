@@ -45,6 +45,17 @@
             android:visibility="gone"
             app:strokeColor="@color/white" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnClearApps"
+            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="@string/clear_apps_button"
+            android:textColor="@color/white"
+            android:visibility="gone"
+            app:strokeColor="@color/white" />
+
         <ImageButton
             android:id="@+id/btnSettings"
             android:layout_width="48dp"

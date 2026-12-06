@@ -452,6 +452,18 @@
                     android:text="@string/settings_close_on_home" />
 
                 <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/cbClearApps"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_clear_apps" />
+
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/cbVisitorWifi"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_visitor_wifi" />
+
+                <com.google.android.material.checkbox.MaterialCheckBox
                     android:id="@+id/cbStopMedia"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

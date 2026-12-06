@@ -40,6 +40,7 @@ class TimeUpActivity : AppCompatActivity() {
                     .putExtra(PinLockActivity.EXTRA_NEXT, PinLockActivity.NEXT_RESULT)
             )
         }
+        Visitor.holdToAddWifi(binding.btnParent, this)          // held 3 seconds: a visiting adult adds Wi-Fi (even at bedtime)
         // nothing here is a way out: Back does nothing
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {}

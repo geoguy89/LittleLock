@@ -78,6 +78,29 @@
     <string name="settings_close_on_home">Close apps when Home is pressed (nothing is kept in Recents, frees memory)</string>
     <string name="nav_back">Back</string>
     <string name="nav_home">Home</string>
+    <string name="clear_apps_button">Clear apps</string>
+    <string name="clear_apps_done">Apps cleared</string>
+    <string name="clear_apps_no_service">LittleLock\'s accessibility service is off, so apps can\'t be cleared.</string>
+    <string name="settings_clear_apps">Show a "Clear apps" button on the home screen (closes everything running in the background except LittleLock)</string>
+    <string name="visitor_wifi_title">Add Wi-Fi</string>
+    <string name="visitor_wifi_explain">For a visiting adult: type your Wi-Fi\'s name and password and the tablet will join it. Nothing else on the tablet can be changed from here.</string>
+    <string name="visitor_wifi_name">Wi-Fi name</string>
+    <string name="visitor_wifi_password">Password (leave empty if there is none)</string>
+    <string name="visitor_wifi_show">Show password</string>
+    <string name="visitor_wifi_connect">Connect</string>
+    <string name="visitor_wifi_done">Done</string>
+    <string name="visitor_wifi_no_name">Type the Wi-Fi name first.</string>
+    <string name="visitor_wifi_long_name">That Wi-Fi name is too long.</string>
+    <string name="visitor_wifi_bad_password">A Wi-Fi password has 8 to 63 characters.</string>
+    <string name="visitor_wifi_saving">Saving… If Android asks to save the network, tap Save.</string>
+    <string name="visitor_wifi_saved">Saved. Connecting…</string>
+    <string name="visitor_wifi_already">This network is already saved. Connecting…</string>
+    <string name="visitor_wifi_suggested">Saved. The tablet joins it within a minute. If Android asks whether LittleLock may suggest networks, tap Allow.</string>
+    <string name="visitor_wifi_failed">Android didn\'t save the network. Check the name and password, and try again.</string>
+    <string name="visitor_wifi_cancelled">Not saved.</string>
+    <string name="visitor_wifi_connected">✓ Connected - the internet works. You can tap Done.</string>
+    <string name="visitor_wifi_not_yet">Not connected yet. If it doesn\'t connect, check the password (it is case-sensitive) and tap Connect again.</string>
+    <string name="settings_visitor_wifi">Let a visiting adult add Wi-Fi: hold the lock button for 3 seconds (only adds Wi-Fi, nothing else)</string>
     <string name="pin_clear">Clear</string>
 
     <!-- App Info -->

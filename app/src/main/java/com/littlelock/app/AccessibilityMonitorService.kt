@@ -19,6 +19,8 @@ import android.view.View
 import android.view.WindowManager
 import android.graphics.Rect
 import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.inputmethod.InputMethodManager
 import android.util.Log
@@ -62,6 +64,8 @@ class AccessibilityMonitorService : AccessibilityService() {
     private var lastForeground: String? = null
     private var cover: View? = null
     private val navBar by lazy { NavBar.Overlay(this) }
+    /** True while "Clear apps" is driving Recents: nothing is sent home meanwhile. */
+    @Volatile private var clearing = false
     private var lastTick = 0L
     private var timeUpShown = false
     private var killedForLock = false
@@ -121,6 +125,12 @@ class AccessibilityMonitorService : AccessibilityService() {
             lastPackageName = null          // the next app opened from the home screen is a new opening, even the same one again
             return
         }
+
+        // "Clear apps" is using Recents right now (behind the cover): leave it be
+        if (clearing) return
+
+        // Android's own "Save this network?" window that a visitor asked for (see Visitor): let it through, even at bedtime
+        if (Visitor.allows(packageName, className, SystemClock.elapsedRealtime())) return
 
         // Time's up: nothing but the time-up page may be in front (the system's own windows and keyboards still work)
         if (timeLocked() && packageName != "com.android.systemui" && packageName != "android" && packageName !in keyboardPackages()) {
@@ -220,6 +230,7 @@ class AccessibilityMonitorService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        AppClearer.service = this
         Log.d(TAG, "Accessibility service connected")
         handler.removeCallbacks(shieldTick)
         handler.post(shieldTick)
@@ -275,6 +286,7 @@ class AccessibilityMonitorService : AccessibilityService() {
     }
 
     override fun onDestroy() {
+        if (AppClearer.service === this) AppClearer.service = null
         handler.removeCallbacks(shieldTick)
         handler.removeCallbacks(timeTick)
         hideCover()
@@ -285,6 +297,53 @@ class AccessibilityMonitorService : AccessibilityService() {
         volumeWatch = null
         remoteWorker.shutdown()
         super.onDestroy()
+    }
+
+    // ------------------------------------------------------------------ clear apps
+
+    /**
+     * Closes every app the child had running, except LittleLock (see [AppClearer]). As device owner it is instant; otherwise Recents
+     * is opened behind the cover, its "Clear all" pressed (scrolling to it if need be), and the home screen comes back.
+     */
+    fun clearApps() {
+        if (clearing) return
+        val apps = Profiles.allowedEverywhere(this) - packageName - keyboardPackages()
+        if (Kiosk.isOwner(this) && AppClearer.stopAsOwner(this, apps)) {
+            Toast.makeText(this, R.string.clear_apps_done, Toast.LENGTH_SHORT).show()
+            return
+        }
+        AppClearer.killBackground(this, apps)
+        clearing = true
+        showCover()
+        handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_RECENTS) }, 150)
+        handler.postDelayed({ clearStep(0) }, 900)
+    }
+
+    private fun clearStep(attempt: Int) {
+        if (!clearing) return
+        showCover()                                         // keeps the cover up (it times out on its own otherwise)
+        val roots = try { windows.mapNotNull { it.root } } catch (e: Exception) { emptyList() } + listOfNotNull(rootInActiveWindow)
+        val button = roots.firstNotNullOfOrNull { AppClearer.findClearAll(it) }
+        if (button != null) {
+            button.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            handler.postDelayed({ clearDone() }, 700)
+            return
+        }
+        if (attempt >= 8) {
+            clearDone()                                     // nothing to clear (Recents is empty), or no button found
+            return
+        }
+        roots.firstNotNullOfOrNull { AppClearer.findScrollable(it) }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+        handler.postDelayed({ clearStep(attempt + 1) }, 350)
+    }
+
+    private fun clearDone() {
+        startActivity(Intent(this, LauncherActivity::class.java).addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        handler.postDelayed({
+            clearing = false
+            Toast.makeText(this, R.string.clear_apps_done, Toast.LENGTH_SHORT).show()
+        }, 600)
     }
 
     // ------------------------------------------------------------------ screen time
