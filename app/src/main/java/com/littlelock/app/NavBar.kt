@@ -27,6 +27,23 @@ import android.widget.LinearLayout
  */
 object NavBar {
 
+    /**
+     * How tall LittleLock's bar is on screen right now (0 = not up). LittleLock's own screens pad their bottom by it (see
+     * [applySystemBarInsets]), so nothing of theirs - the bedtime page's lock button, say - ends up under the bar.
+     */
+    @Volatile var coverPx = 0
+        private set
+    private val coverListeners = java.util.concurrent.CopyOnWriteArraySet<() -> Unit>()
+
+    fun onCoverChange(listener: () -> Unit) { coverListeners += listener }
+    fun removeCoverListener(listener: () -> Unit) { coverListeners -= listener }
+
+    private fun setCover(px: Int) {
+        if (px == coverPx) return
+        coverPx = px
+        coverListeners.forEach { it() }
+    }
+
     /** A window's place on the screen, in pixels. */
     data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
         val width get() = right - left
@@ -105,11 +122,18 @@ object NavBar {
                 remove()
                 return
             }
-            val h = measure()
+            // on LittleLock's own screens with Android's bar hidden there is no taskbar to cover: the slim bar, leaving the screen its room
+            val h = if (ownScreen && !systemBarShown) slimHeight() else measure()
             val slider = Brightness.showSlider(service)
             if (view != null && h == height && slider == withSlider) return
             remove()
             add(h)
+        }
+
+        private fun slimHeight(): Int {
+            val id = service.resources.getIdentifier("navigation_bar_height", "dimen", "android")
+            val nav = if (id > 0) service.resources.getDimensionPixelSize(id) else 0
+            return maxOf(nav, (48 * service.resources.displayMetrics.density).toInt())
         }
 
         private fun measure(): Int {
@@ -219,6 +243,7 @@ object NavBar {
                 wm.addView(root, params)
                 view = root
                 height = h
+                setCover(h)
                 withSlider = slider
             } catch (e: Exception) {
                 Log.w("NavBar", "couldn't put up the navigation bar: ${e.message}")
@@ -268,6 +293,7 @@ object NavBar {
             val v = view ?: return
             view = null
             height = 0
+            setCover(0)
             try {
                 service.getSystemService(WindowManager::class.java)?.removeView(v)
             } catch (e: Exception) {

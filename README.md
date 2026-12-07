@@ -246,6 +246,10 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.15.3
+
+- **The lock button is back on the bedtime page**: LittleLock's own screens now leave room for its Back / Home bar, which had been covering the bedtime page's lock button (and the bottom of the home screen). On its own screens the bar is its slim height, since Android's bar is hidden there.
+
 ## 1.15.2
 
 - **Clear apps on tablets that hide Recents**: the shade guard no longer closes Recents while "Clear apps" is working in it (on some tablets Recents looks like the notification shade to it - that made it flicker shut). Where Recents still can't be read, the app cards are swiped up and away as a finger would. The Discord report when it fails now says what came to the front and which windows could be read.

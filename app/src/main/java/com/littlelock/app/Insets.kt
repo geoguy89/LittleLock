@@ -18,16 +18,24 @@ fun View.applySystemBarInsets(extraTopDp: Int = 0, extraBottomDp: Int = 0, accen
     }
     ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
         val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        val bottom = maxOf(bars.bottom, NavBar.coverPx)          // LittleLock's own Back / Home bar, when it is up, counts as a bar too
         accent?.set(bars.top, bars.bottom)
         val d = v.resources.displayMetrics.density
         v.setPadding(
             base[0] + bars.left,
             base[1] + bars.top + (extraTopDp * d).toInt(),
             base[2] + bars.right,
-            base[3] + bars.bottom + (extraBottomDp * d).toInt()
+            base[3] + bottom + (extraBottomDp * d).toInt()
         )
         insets
     }
+    // the bar comes, goes or changes height: lay out again (only while this screen is showing)
+    val relayout: () -> Unit = { post { ViewCompat.requestApplyInsets(this) } }
+    addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+        override fun onViewAttachedToWindow(v: View) { NavBar.onCoverChange(relayout); ViewCompat.requestApplyInsets(v) }
+        override fun onViewDetachedFromWindow(v: View) = NavBar.removeCoverListener(relayout)
+    })
+    if (isAttachedToWindow) NavBar.onCoverChange(relayout)
     ViewCompat.requestApplyInsets(this)
 }
 
