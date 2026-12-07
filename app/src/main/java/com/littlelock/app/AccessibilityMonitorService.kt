@@ -106,7 +106,8 @@ class AccessibilityMonitorService : AccessibilityService() {
 
         // windows came or went: is the notification shade / quick settings one of them? (whatever the phone calls it)
         if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
-            if (shieldWanted() && shadeWindowOpen()) closeShade()
+            // (not while "Clear apps" is in Recents: on some tablets Recents looks like the shade, and closing it ended the clearing)
+            if (!clearing && shieldWanted() && shadeWindowOpen()) closeShade()
             updateNavBar()                           // the taskbar may have grown or come back: cover all of it
             return
         }
@@ -117,6 +118,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         val packageName = event.packageName?.toString() ?: return
         val className = event.className?.toString()
         lastForeground = packageName
+        if (clearing) noteClearEvent(packageName, className)
 
         // LittleLock itself is in front again: the cover that hid the other app can go
         if (packageName == this.packageName) {
@@ -302,11 +304,21 @@ class AccessibilityMonitorService : AccessibilityService() {
 
     // ------------------------------------------------------------------ clear apps
 
+    /** What happened while "Clear apps" ran: the windows that came to the front, for the report if it fails. */
+    private val clearLog = mutableListOf<String>()
+    /** Recents (some window other than LittleLock's) came to the front, and LittleLock has not come back since. */
+    @Volatile private var recentsUp = false
+    private var swipes = 0
+
+    private fun noteClearEvent(pkg: String, cls: String?) {
+        if (clearLog.size < 12) clearLog += "$pkg/${cls?.substringAfterLast('.') ?: "-"}"
+        recentsUp = pkg != packageName
+    }
+
     /**
      * Closes every app the child had running, except LittleLock (see [AppClearer]). As device owner it is instant. Otherwise Recents
-     * is opened (in plain sight: a cover over it would hide it from this service too) and its "Clear all" pressed - scrolling to it if
-     * need be - or, where there is no such button, each app's own "close" in Recents. If neither can be found, the parent gets a
-     * description of what Recents showed, in Discord, so the tablet can be supported.
+     * is opened and its "Clear all" pressed (or each app card's own "close"); where Recents can't be read, each card is swiped up and
+     * away as a finger would. If nothing works, the parent gets a description in Discord, so the tablet can be supported.
      */
     fun clearApps() {
         if (clearing) return
@@ -317,10 +329,14 @@ class AccessibilityMonitorService : AccessibilityService() {
         }
         AppClearer.killBackground(this, apps)
         clearing = true
+        clearLog.clear()
+        recentsUp = false
+        swipes = 0
         hideCover()
         handler.removeCallbacks(clearTimeout)
-        handler.postDelayed(clearTimeout, 20_000L)
-        performGlobalAction(GLOBAL_ACTION_RECENTS)
+        handler.postDelayed(clearTimeout, 25_000L)
+        val opened = performGlobalAction(GLOBAL_ACTION_RECENTS)
+        clearLog += "recents opened: $opened"
         handler.postDelayed({ clearStep(0, closed = 0) }, 900)
     }
 
@@ -332,12 +348,13 @@ class AccessibilityMonitorService : AccessibilityService() {
             listOfNotNull(rootInActiveWindow))
             .filter { it.packageName?.toString() != packageName }
 
-    /** One look at Recents: press "Clear all" if it is there, else close one app, else scroll; up to [AppClearer.MAX_STEPS] looks. */
+    /** One look at Recents: press "Clear all" if it can be read, else close one app card; after a few looks, swipe the cards away. */
     private fun clearStep(attempt: Int, closed: Int) {
         if (!clearing) return
         val roots = recentsRoots()
         val button = roots.firstNotNullOfOrNull { AppClearer.findClearAll(it) }
         if (button != null) {
+            clearLog += "clear all found"
             button.performAction(AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS)     // Launcher3 scrolls "Clear all" into view for this
             handler.postDelayed({
                 if (!button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) button.parent?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
@@ -346,19 +363,63 @@ class AccessibilityMonitorService : AccessibilityService() {
             return
         }
         val close = roots.firstNotNullOfOrNull { AppClearer.findCloseAction(it) }
-        if (close != null) {
+        if (close != null && closed < AppClearer.MAX_STEPS) {
             close.first.performAction(close.second)
             handler.postDelayed({ clearStep(attempt + 1, closed + 1) }, 450)
             return
         }
-        if (attempt >= AppClearer.MAX_STEPS) {
-            clearDone(if (closed > 0) AppClearer.Outcome.CLEARED else AppClearer.Outcome.NOT_FOUND, roots)
+        if (closed > 0) {
+            clearDone(AppClearer.Outcome.CLEARED)
             return
         }
-        // "Clear all" sits at the far end of the list of apps: scroll one way first, then the other
-        roots.firstNotNullOfOrNull { AppClearer.findScrollable(it) }?.performAction(
-            if (attempt < AppClearer.MAX_STEPS / 2) AccessibilityNodeInfo.ACTION_SCROLL_FORWARD else AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
-        handler.postDelayed({ clearStep(attempt + 1, closed) }, 350)
+        if (attempt < 3) {
+            // "Clear all" may sit at the far end of the list: scroll once and look again
+            roots.firstNotNullOfOrNull { AppClearer.findScrollable(it) }?.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)
+            handler.postDelayed({ clearStep(attempt + 1, closed) }, 350)
+            return
+        }
+        clearLog += "windows: " + windowsSummary()
+        if (recentsUp) swipeCards() else clearDone(AppClearer.Outcome.NOT_FOUND)
+    }
+
+    /**
+     * Recents is up but can't be read (some tablets hide it from accessibility): swipe up across the middle of the screen, where the
+     * app cards are, as a finger would - each swipe throws one card away and the next slides into its place. Stops when Recents closes
+     * (Android leaves it once it is empty) or after [AppClearer.SWIPE_POSITIONS] rounds.
+     */
+    private fun swipeCards() {
+        if (!clearing) return
+        if (!recentsUp || swipes >= AppClearer.SWIPE_POSITIONS.size * 3) {
+            clearDone(if (swipes > 0) AppClearer.Outcome.SWIPED else AppClearer.Outcome.NOT_FOUND)
+            return
+        }
+        val dm = resources.displayMetrics
+        val x = dm.widthPixels * AppClearer.SWIPE_POSITIONS[swipes % AppClearer.SWIPE_POSITIONS.size]
+        val path = android.graphics.Path().apply {
+            moveTo(x, dm.heightPixels * 0.55f)
+            lineTo(x, dm.heightPixels * 0.05f)
+        }
+        val gesture = android.accessibilityservice.GestureDescription.Builder()
+            .addStroke(android.accessibilityservice.GestureDescription.StrokeDescription(path, 0, 180)).build()
+        swipes++
+        val sent = dispatchGesture(gesture, object : GestureResultCallback() {
+            override fun onCompleted(g: android.accessibilityservice.GestureDescription?) { handler.postDelayed({ swipeCards() }, 500) }
+            override fun onCancelled(g: android.accessibilityservice.GestureDescription?) { handler.postDelayed({ swipeCards() }, 500) }
+        }, handler)
+        if (!sent) {
+            clearLog += "swipes not allowed"
+            clearDone(AppClearer.Outcome.NOT_FOUND)
+        }
+    }
+
+    /** The windows Android lists, in short: type, app, and whether their content could be read. */
+    private fun windowsSummary(): String = try {
+        windows.joinToString("; ") { w ->
+            val r = Rect().also { w.getBoundsInScreen(it) }
+            "${w.type}:${w.root?.packageName ?: "unreadable"} ${r.width()}x${r.height()}"
+        }
+    } catch (e: Exception) {
+        "?"
     }
 
     private fun clearDone(outcome: AppClearer.Outcome, seen: List<AccessibilityNodeInfo> = emptyList()) {
@@ -366,16 +427,18 @@ class AccessibilityMonitorService : AccessibilityService() {
         if (outcome == AppClearer.Outcome.NOT_FOUND) {
             val url = Preferences.getWebhookUrl(this)
             if (!url.isNullOrEmpty()) {
-                val report = AppClearer.describe(seen.ifEmpty { recentsRoots() })
+                val report = clearLog.joinToString("\n") + "\n" + AppClearer.describe(seen.ifEmpty { recentsRoots() })
                 Thread { DiscordWebhookService.sendNote(url, Preferences.titled(this, "🧹 Clear apps"),
-                    "I couldn't find a way to clear Recents on this tablet. What Recents showed (for fixing it):\n$report") }.start()
+                    "I couldn't find a way to clear Recents on this tablet. What happened (for fixing it):\n${report.take(1900)}") }.start()
             }
         }
-        startActivity(Intent(this, LauncherActivity::class.java).addFlags(
-            Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        if (lastForeground != packageName) {
+            startActivity(Intent(this, LauncherActivity::class.java).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        }
         handler.postDelayed({
             clearing = false
-            Toast.makeText(this, if (outcome == AppClearer.Outcome.CLEARED) R.string.clear_apps_done else R.string.clear_apps_not_found,
+            Toast.makeText(this, if (outcome == AppClearer.Outcome.NOT_FOUND) R.string.clear_apps_not_found else R.string.clear_apps_done,
                 Toast.LENGTH_SHORT).show()
         }, 600)
     }

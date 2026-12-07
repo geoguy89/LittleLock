@@ -18,7 +18,11 @@ object AppClearer {
     /** The running accessibility service (it does the Recents part), or null when it is off. */
     @Volatile var service: AccessibilityMonitorService? = null
 
-    enum class Outcome { CLEARED, NOT_FOUND }
+    enum class Outcome { CLEARED, SWIPED, NOT_FOUND }
+
+    /** Where, across the screen's width, the app cards are swiped up when Recents can't be read: the middle first (where the newest
+     *  card sits on most tablets), then right, then left. */
+    val SWIPE_POSITIONS = floatArrayOf(0.5f, 0.7f, 0.3f, 0.85f, 0.15f)
 
     /** How many looks at Recents (scrolling or closing one app each time) before giving up. */
     const val MAX_STEPS = 16
@@ -51,7 +55,7 @@ object AppClearer {
             while (queue.isNotEmpty() && seen++ < 400 && lines.size < 45) {
                 val n = queue.removeFirst()
                 val id = n.viewIdResourceName?.substringAfter('/')
-                val acts = n.actionList.filter { it.id > 0xFFFF || it.id == AccessibilityNodeInfo.ACTION_DISMISS }.joinToString(",") { it.label?.toString() ?: "dismiss" }
+                val acts = n.actionList.filter { it.id == AccessibilityNodeInfo.ACTION_DISMISS || it.label != null }.joinToString(",") { it.label?.toString() ?: "dismiss" }
                 val words = listOfNotNull(n.text, n.contentDescription).joinToString(" / ").take(30)
                 if (id != null || acts.isNotEmpty() || (n.isClickable && words.isNotEmpty())) {
                     lines += "- ${n.className?.toString()?.substringAfterLast('.')} id=${id ?: "-"}" + (if (n.isClickable) " click" else "") +

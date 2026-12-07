@@ -246,6 +246,10 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.15.2
+
+- **Clear apps on tablets that hide Recents**: the shade guard no longer closes Recents while "Clear apps" is working in it (on some tablets Recents looks like the notification shade to it - that made it flicker shut). Where Recents still can't be read, the app cards are swiped up and away as a finger would. The Discord report when it fails now says what came to the front and which windows could be read.
+
 ## 1.15.1 - taskbar, clear apps, brightness
 
 - **Clear apps really clears**: Recents is no longer hidden behind a cover while LittleLock works in it (the cover hid it from LittleLock as well, so "Clear all" was never found). It now presses "Clear all" (bringing it into view first), or closes each app card where there is no such button. If neither works on a tablet, the parent gets a Discord note describing what Recents showed, to fix it with.
