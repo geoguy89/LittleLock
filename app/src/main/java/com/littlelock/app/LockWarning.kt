@@ -297,7 +297,7 @@ class LockWarning(private val service: AccessibilityService, private val next: (
     }
 
     /** The little clock: a dark pill with a ring that empties as the time runs out, a moon or alarm clock in it, and the time left. */
-    private class ClockView(context: Context) : View(context) {
+    internal class ClockView(context: Context) : View(context) {
         private val d = context.resources.displayMetrics.density
         private val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD92B2F4A.toInt() }
         private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 4 * d; color = 0x55FFFFFF }

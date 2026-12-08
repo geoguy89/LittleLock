@@ -7,6 +7,19 @@ LittleLock is an Android launcher that replaces the default home screen on a chi
 
 ---
 
+## Screenshots
+
+| | |
+|---|---|
+| ![The child's home screen](docs/screenshots/01-home.png) <br> **Home** - only the apps the parent allowed, on the child's own wallpaper | ![Choosing who is playing](docs/screenshots/02-picker.png) <br> **Several children** - each with their own apps, look and limits |
+| ![The bedtime countdown](docs/screenshots/03-bedtime-countdown.png) <br> **A gentle bedtime** - a clock counts down the last 10 minutes, with a reminder at 5 and 1 | ![The last minute](docs/screenshots/04-last-minute.png) <br> **The last minute** - the clock waits in a corner while the screen dims and the sound fades |
+| ![Good night](docs/screenshots/05-good-night.png) <br> **Bedtime** - everything is off until morning; a parent can still open it | ![The parent PIN](docs/screenshots/06-pin.png) <br> **Parent PIN** - growing lockouts stop guessing |
+| ![Screen time settings](docs/screenshots/07-screen-time.png) <br> **Screen time** - daily limit, school-night and weekend bedtimes | ![Visitor Wi-Fi](docs/screenshots/08-visitor-wifi.png) <br> **Visitor Wi-Fi** - hold the lock button for 3 seconds on a sleepover |
+
+<sub>Drawn by `StoreScreenshots` (see Build Instructions) on a 1920 x 1200 tablet; the children and apps are made up.</sub>
+
+---
+
 ## Features
 
 - **App Locking** — Replaces the system launcher so only whitelisted apps can be opened
@@ -113,6 +126,12 @@ home app to use. **Turn kid mode on** brings it back.
 ---
 
 ## Build Instructions
+
+The screenshots above are drawn by a test, on a tablet-sized screen, without a device:
+
+```bash
+LL_SCREENSHOTS=$PWD/docs/screenshots ./gradlew testDebugUnitTest --tests '*StoreScreenshots*'
+```
 
 ### Quick Build
 
