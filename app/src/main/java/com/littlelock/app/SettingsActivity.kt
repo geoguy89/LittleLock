@@ -204,6 +204,8 @@ class SettingsActivity : AppCompatActivity() {
         binding.cbOwnNav.setOnCheckedChangeListener { _, on -> Preferences.setOwnNavBar(this, on) }
         binding.cbCloseOnHome.isChecked = Preferences.isCloseOnHome(this)
         binding.cbCloseOnHome.setOnCheckedChangeListener { _, on -> Preferences.setCloseOnHome(this, on) }
+        binding.cbLockWarning.isChecked = Preferences.isLockWarning(this)
+        binding.cbLockWarning.setOnCheckedChangeListener { _, on -> Preferences.setLockWarning(this, on) }
         binding.cbClearApps.isChecked = Preferences.isClearAppsButton(this)
         binding.cbClearApps.setOnCheckedChangeListener { _, on -> Preferences.setClearAppsButton(this, on) }
         binding.etDiscordToken.setText(Preferences.getDiscordToken(this))

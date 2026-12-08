@@ -48,6 +48,7 @@ object Preferences {
     private const val KEY_OWN_NAV = "own_nav_bar"
     private const val KEY_CLOSE_ON_HOME = "close_on_home"
     private const val KEY_CLEAR_BUTTON = "clear_apps_button"
+    private const val KEY_LOCK_WARNING = "lock_warning"
     private const val KEY_REMOTE_ON = "remote_on"
     private const val KEY_DISCORD_TOKEN = "discord_bot_token"
     private const val KEY_DISCORD_CHANNEL = "discord_channel"
@@ -127,6 +128,13 @@ object Preferences {
 
     fun setCloseOnHome(context: Context, on: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_CLOSE_ON_HOME, on).apply()
+    }
+
+    /** The little clock and notes before bedtime / the end of the time (on by default) - see [LockWarning]. */
+    fun isLockWarning(context: Context): Boolean = getPrefs(context).getBoolean(KEY_LOCK_WARNING, true)
+
+    fun setLockWarning(context: Context, on: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_LOCK_WARNING, on).apply()
     }
 
     /** A "Clear apps" button on the home screen (off by default) - see [AppClearer]. */

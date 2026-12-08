@@ -246,6 +246,11 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.16.0 - a gentle bedtime
+
+- **Warning before the lock** (Settings > Screen time, on by default): 10 minutes before bedtime (or before the daily limit or an extension runs out) a clock fades in, big, in the upper middle of the screen - a moon in a ring that empties as the time runs down, and the minutes left - then shrinks up into the top left corner, small and a little see-through. At 5 minutes and at 1 minute it comes back to the middle with a friendly note under it, then returns to its corner. In the last minute it counts the seconds, the screen slowly dims and the sound fades down; in the last seconds the screen goes nearly dark and the good-night page fades in out of it. Everything fades in and out - nothing pops - and none of it can be touched, so games and videos carry on underneath.
+- When the tablet locks, whatever was playing is paused, and the volume goes back to where it was before the fade - nothing starts muted the next day.
+
 ## 1.15.3
 
 - **The lock button is back on the bedtime page**: LittleLock's own screens now leave room for its Back / Home bar, which had been covering the bedtime page's lock button (and the bottom of the home screen). On its own screens the bar is its slim height, since Android's bar is hidden there.

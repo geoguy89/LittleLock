@@ -78,6 +78,7 @@
     <string name="settings_close_on_home">Close apps when Home is pressed (nothing is kept in Recents, frees memory)</string>
     <string name="nav_back">Back</string>
     <string name="nav_home">Home</string>
+    <string name="settings_lock_warning">Warn before locking: a little clock counts down the last 10 minutes before bedtime or the end of the time, with a reminder at 5 and 1 minute, and the screen dims gently in the last minute</string>
     <string name="nav_brightness">Screen brightness</string>
     <string name="settings_brightness">Brightness slider on the Back / Home bar</string>
     <string name="brightness_allow">Turn on \"Allow modifying system settings\" for LittleLock, then come back.</string>

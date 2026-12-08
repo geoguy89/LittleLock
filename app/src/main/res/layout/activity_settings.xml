@@ -278,6 +278,12 @@
                         android:textColor="@color/littlelock_text_secondary" />
                 </LinearLayout>
 
+                <com.google.android.material.checkbox.MaterialCheckBox
+                    android:id="@+id/cbLockWarning"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/settings_lock_warning" />
+
                 <Button
                     android:id="@+id/btnExtendTime"
                     android:layout_width="match_parent"

@@ -81,6 +81,43 @@ object TimeLimit {
     const val MIN_BED = 30
     const val MAX_BED = 23 * 60
 
+    /** What is about to lock the tablet: bedtime starting, the daily limit running out, or the end of an extension. */
+    enum class Coming { BEDTIME, LIMIT, EXTENSION_END }
+
+    class Upcoming(val at: Long, val what: Coming)
+
+    /** When tonight's (or, after it has started, tomorrow's) bedtime starts - the weekend time on Friday and Saturday nights; 0 when off. */
+    fun nextBedStart(s: Settings, now: Long, tz: TimeZone = TimeZone.getDefault()): Long {
+        if (!s.bedOn) return 0L
+        for (dayOffset in 0..2) {
+            val c = Calendar.getInstance(tz)
+            c.timeInMillis = now
+            c.add(Calendar.DAY_OF_YEAR, dayOffset)
+            val weekend = s.bedWeekendOn && isWeekendNight(c.get(Calendar.DAY_OF_WEEK))
+            val start = (if (weekend) s.bedWeekendStartMin else s.bedStartMin).coerceIn(0, 24 * 60 - 1)
+            c.set(Calendar.HOUR_OF_DAY, start / 60)
+            c.set(Calendar.MINUTE, start % 60)
+            c.set(Calendar.SECOND, 0)
+            c.set(Calendar.MILLISECOND, 0)
+            if (c.timeInMillis > now) return c.timeInMillis
+        }
+        return 0L
+    }
+
+    /**
+     * The next time the tablet will lock by itself, if it is open now: the end of an extension (when the tablet is locked after it),
+     * otherwise bedtime starting or the daily limit running out (counting as if the child keeps playing), whichever comes first.
+     */
+    fun nextLock(s: Settings, now: Long, tz: TimeZone = TimeZone.getDefault()): Upcoming? {
+        if (state(s, now, tz).locked) return null
+        if (s.extendedUntil > now) {
+            return if (state(s, s.extendedUntil, tz).locked) Upcoming(s.extendedUntil, Coming.EXTENSION_END) else null
+        }
+        val bed = nextBedStart(s, now, tz).takeIf { it > 0 }?.let { Upcoming(it, Coming.BEDTIME) }
+        val limit = if (s.limitOn) Upcoming(now + (s.limitMinutes * 60_000L - s.usedMs).coerceAtLeast(0L), Coming.LIMIT) else null
+        return listOfNotNull(bed, limit).minByOrNull { it.at }
+    }
+
     /** When the nightly lockdown that covers [now] ends, or 0 when [now] is not inside one. */
     fun bedEnd(s: Settings, now: Long, tz: TimeZone = TimeZone.getDefault()): Long {
         if (!s.bedOn) return 0L

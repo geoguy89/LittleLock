@@ -64,6 +64,10 @@ class AccessibilityMonitorService : AccessibilityService() {
     private var lastForeground: String? = null
     private var cover: View? = null
     private val navBar by lazy { NavBar.Overlay(this) }
+    /** The little clock, notes and dimming before the tablet locks (see [LockWarning]). */
+    private val lockWarning by lazy {
+        LockWarning(this) { System.currentTimeMillis().let { now -> TimeLimit.nextLock(Preferences.timeSettings(this, now), now) } }
+    }
     /** True while "Clear apps" is driving Recents: nothing is sent home meanwhile. */
     @Volatile private var clearing = false
     private var lastTick = 0L
@@ -295,6 +299,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         hideCover()
         removeShield()
         navBar.update(false)                         // the bar and its probe
+        lockWarning.hideAll()
         try { unregisterReceiver(screenOff) } catch (_: IllegalArgumentException) {}
         VolumeLock.unwatch(this, volumeWatch)
         volumeWatch = null
@@ -473,6 +478,7 @@ class AccessibilityMonitorService : AccessibilityService() {
             timeUpShown = false
             killedForLock = false
         }
+        lockWarning.update(kid && !parent && isScreenOn() && Preferences.isLockWarning(this))
         if (kid && !parent) VolumeLock.enforce(this, Preferences.getVolumeMax(this))     // the backstop to the volume watch
         sleepWhenIdle(now, kid && !parent)
         if (kid && !parent && Profiles.tickIdle(this, isScreenOn() && appInFront != null, now)) {
@@ -534,6 +540,7 @@ class AccessibilityMonitorService : AccessibilityService() {
     private fun showTimeUp() {
         if (!timeUpShown) {
             timeUpShown = true
+            MediaStop.stopPlaying(this)                    // whatever was playing stops with the lock (and before the faded volume is put back)
             val url = Preferences.getWebhookUrl(this)
             if (Preferences.isBlockedAppsNotifEnabled(this) && !url.isNullOrEmpty()) {
                 val state = TimeLimit.state(Preferences.timeSettings(this), System.currentTimeMillis())
