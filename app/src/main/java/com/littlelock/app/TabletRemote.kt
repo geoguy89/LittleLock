@@ -7,6 +7,7 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
 
     override fun run(c: RemoteCommands.Command): String = when (c) {
         is RemoteCommands.Command.WebFilter -> filter(c.on)
+        is RemoteCommands.Command.Ads -> ads(c.on)
         is RemoteCommands.Command.Block -> change(c.app, open = false)
         is RemoteCommands.Command.Allow -> change(c.app, open = true)
         is RemoteCommands.Command.Pin -> pin(c.reset)
@@ -29,7 +30,7 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
 
     private fun filterState(): String = when {
         !WebFilter.isOn(context) -> "off"
-        WebFilter.isActive(context) -> "on"
+        WebFilter.isActive(context) -> if (WebFilter.blocksAds(context)) "on, ads blocked too" else "on (ads not blocked)"
         else -> "on, but the tablet isn't using it right now"
     }
 
@@ -37,8 +38,19 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         on == null -> "🌐 Web filter: ${filterState()}."
         !WebFilter.canSet(context) -> "⚠️ The web filter can't be changed yet: Android needs a one-time step from a computer. Connect the tablet and run  ${WebFilter.adbCommand(context.packageName)}"
         !WebFilter.set(context, on) -> "⚠️ The tablet refused to change the web filter. Try again when it has internet."
-        on -> "🌐 Web filter on: adult sites are blocked, and Google, Bing and YouTube use their safe versions."
+        on -> "🌐 Web filter on: adult sites are blocked, and Google, Bing and YouTube use their safe versions." +
+            if (WebFilter.blocksAds(context)) " Ads are blocked too." else ""
         else -> "🌐 Web filter off."
+    }
+
+    private fun ads(on: Boolean?): String = when {
+        on == null -> "🚫 Ad blocking: " + (if (WebFilter.blocksAds(context)) "on" else "off") +
+            if (!WebFilter.isOn(context)) " (it works through the web filter, which is off - send  filter on)" else "."
+        !WebFilter.isOn(context) -> { WebFilter.setBlockAds(context, on); "🚫 Ad blocking will be " + (if (on) "on" else "off") + " - it works through the web filter, which is off. Send  filter on  to start it." }
+        !WebFilter.canSet(context) -> "⚠️ Ad blocking can't be changed yet: Android needs a one-time step from a computer. Connect the tablet and run  ${WebFilter.adbCommand(context.packageName)}"
+        !WebFilter.setBlockAds(context, on) -> "⚠️ The tablet refused the change. Try again when it has internet."
+        on -> "🚫 Ads blocked: most ads in games and apps won't load. (Adult sites stay blocked and safe search stays on.)"
+        else -> "🚫 Ad blocking off - the web filter still blocks adult sites."
     }
 
     private fun change(name: String, open: Boolean): String {

@@ -265,6 +265,10 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.16.4
+
+- **Ads blocked** (with the web filter on - on by default): the tablet now looks names up through AdGuard's free family filter instead of CleanBrowsing's. It blocks the same adult sites and keeps safe search and YouTube's restricted mode, and also blocks the advertising networks games load from, so most in-game ads don't load. Settings > Tablet > "Block ads too", or `ads on` / `ads off` / `ads` in Discord. Tablets with the filter on switch over by themselves within a minute of updating.
+
 ## 1.16.3
 
 - **Subway Surfers (and other games) start again**: the Play Store sheet a game opens as it starts (an "update" or "get this app" pop-up) is let through while that game is in use. The Play Store itself, and its screens for paying, are still sent home - a game can't be used as a way into the store. The game stays the app in use while the pop-up shows, so the Google pop-up that follows is let through too.

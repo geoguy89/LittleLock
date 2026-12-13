@@ -215,6 +215,14 @@ class SettingsActivity : AppCompatActivity() {
         binding.etTabletName.setText(Preferences.getTabletName(this))
         binding.cbWebFilter.isChecked = WebFilter.isOn(this)
         binding.cbWebFilter.setOnClickListener { setWebFilter(binding.cbWebFilter.isChecked) }
+        binding.cbBlockAds.isChecked = WebFilter.blocksAds(this)
+        binding.cbBlockAds.setOnClickListener {
+            val on = binding.cbBlockAds.isChecked
+            Thread {
+                val ok = WebFilter.setBlockAds(applicationContext, on)
+                runOnUiThread { if (!ok) Toast.makeText(this, R.string.web_filter_failed, Toast.LENGTH_LONG).show() }
+            }.start()
+        }
         loadTime()
 
         val version = try {

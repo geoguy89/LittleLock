@@ -28,7 +28,11 @@ class DataCollectionTest {
             "google.analytics",
             "facebook.sdk",
             "admob",
-            "ads",
+            // ad libraries built into the app (not the word "ads": since 1.16.4 LittleLock *blocks* ads for the child - "ads on")
+            "gms.ads",
+            "unity3d.ads",
+            "applovin",
+            "ironsource",
             "advertisement"
         )
 

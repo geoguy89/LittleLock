@@ -35,6 +35,8 @@ object RemoteCommands {
         object VolumeShow : Command()
         /** null = say whether it is on. */
         data class WebFilter(val on: Boolean?) : Command()
+        /** Ad blocking (through the web filter); null asks. */
+        data class Ads(val on: Boolean?) : Command()
         data class Block(val app: String) : Command()
         data class Allow(val app: String) : Command()
         object Apps : Command()
@@ -54,7 +56,7 @@ object RemoteCommands {
 
     /** Commands that only ask: safe for every tablet in the channel to answer. */
     fun isQuestion(c: Command): Boolean = c in listOf(Command.Status, Command.Usage, Command.ShowSettings, Command.Help, Command.SummaryNow,
-        Command.VolumeShow, Command.Apps, Command.WebFilter(null), Command.Pin(false), Command.Log)
+        Command.VolumeShow, Command.Apps, Command.WebFilter(null), Command.Pin(false), Command.Log, Command.Ads(null))
 
     /** Something to do besides changing the settings. */
     enum class Action { SEND_SUMMARY_NOW }
@@ -113,6 +115,12 @@ object RemoteCommands {
             "allowed", "blocked" -> Command.Apps
             "pin", "pins" -> pin(rest) ?: Command.Invalid(PIN_HINT)
             "log", "why", "bounced" -> Command.Log
+            "ads", "ad", "adblock" -> when (rest) {
+                "on", "block", "blocked" -> Command.Ads(true)
+                "off", "allow", "allowed" -> Command.Ads(false)
+                "", "status", "?" -> Command.Ads(null)
+                else -> unknown(word, prefixed)              // "ads are annoying" is chat, not a command
+            }
             "newday", "dayreset", "rollover" -> dayStart(rest) ?: Command.Invalid(DAY_HINT)
             "new" -> if (rest.startsWith("day")) dayStart(rest.removePrefix("day").trim()) ?: Command.Invalid(DAY_HINT) else unknown(word, prefixed)
             "day" -> if (rest.startsWith("start") || rest.startsWith("reset")) dayStart(rest.substringAfter(' ', "").trim()) ?: Command.Invalid(DAY_HINT) else unknown(word, prefixed)
@@ -252,6 +260,7 @@ object RemoteCommands {
 **Volume lock** - volume 40 (no louder than 40%) · volume lock (no louder than now) · mute · volume off
 **Apps** - allow youtube · block youtube · allowed (which apps are open)
 **Web filter** - filter on · filter off
+**Ads** - ads on (block ads in games and apps) · ads off · ads (is it on?)
 **PIN pad** - pin tries (wrong PINs today) · pin reset (clear a lockout, turn the pad back on)
 **Why did it close?** - log (what was sent back home lately, and from which app)
 **Several tablets** - put the tablet's name first: max lock now · all lock now
@@ -266,7 +275,7 @@ object RemoteCommands {
     /** Applies [c] to the screen-time [s] at time [now]; returns the new settings and the answer to send back. */
     fun apply(s: TimeLimit.Settings, c: Command, now: Long, tz: TimeZone = TimeZone.getDefault(), launches: Int = 0, apps: String = "",
               volumeNow: Int = VolumeLock.OFF, tablet: Tablet? = null): Result = when (c) {
-        is Command.WebFilter, is Command.Block, is Command.Allow, Command.Apps, is Command.Pin, Command.Log -> Result(s, tablet?.run(c) ?: "🤔 That can't be changed from here.")
+        is Command.WebFilter, is Command.Block, is Command.Allow, Command.Apps, is Command.Pin, Command.Log, is Command.Ads -> Result(s, tablet?.run(c) ?: "🤔 That can't be changed from here.")
         Command.VolumeShow -> Result(s, volumeText(s, volumeNow))
         Command.VolumeHere ->
             if (volumeNow == VolumeLock.OFF) Result(s, "🤔 I couldn't read the tablet's volume. Send a number instead, like  volume 40.")
