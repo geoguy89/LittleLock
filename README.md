@@ -265,6 +265,10 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.16.2
+
+- **"Why did it close?"**: LittleLock remembers the last windows it sent back home - which app, which of its screens, and what the child was using at the time. Send `log` in Discord to see them (handy when an allowed game closes as it starts: it shows what the game tried to open).
+
 ## 1.16.1
 
 - **New games no longer bounce back to LittleLock**: the windows an allowed app opens on purpose - Android's permission questions ("Allow notifications?" on a game's first start), Google sign-in and Google Play Games - are let through while that app is in use. From the home screen they are still sent back, and the Play Store never is.

@@ -208,6 +208,7 @@ class AccessibilityMonitorService : AccessibilityService() {
     /** Back to the LittleLock home screen, and (at most once a minute per app) tell the parent. */
     private fun sendHome(packageName: String, event: AccessibilityEvent) {
         Log.i(TAG, "Not allowed in kid mode: $packageName - back to the home screen")
+        BlockLog.add(this, BlockLog.Entry(System.currentTimeMillis(), packageName, event.className?.toString().orEmpty(), appInFront.orEmpty()))
         showCover()                                     // hide the other app at once; spamming Home only meets the cover
         startActivity(Intent(this, LauncherActivity::class.java).addFlags(
             Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))

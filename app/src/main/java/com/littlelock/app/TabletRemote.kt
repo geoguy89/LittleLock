@@ -10,6 +10,7 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         is RemoteCommands.Command.Block -> change(c.app, open = false)
         is RemoteCommands.Command.Allow -> change(c.app, open = true)
         is RemoteCommands.Command.Pin -> pin(c.reset)
+        RemoteCommands.Command.Log -> BlockLog.text(BlockLog.read(context), label = { Preferences.appLabel(context, it) })
         else -> appsText()
     }
 
