@@ -153,13 +153,15 @@ class AccessibilityMonitorService : AccessibilityService() {
             return
         }
 
-        if (notAllowed(packageName)) {
+        if (notAllowed(packageName, className)) {
             sendHome(packageName, event)
             return
         }
 
         // the system's own windows and keyboards are never "the app being used"
-        if (isSystemPackage(packageName) || packageName in keyboardPackages()) {
+        // (nor is a pop-up the game in front opened - a Play Store sheet, a sign-in: the game stays "the app being used")
+        if (isSystemPackage(packageName) || packageName in keyboardPackages() ||
+            (Enforcer.isCompanion(packageName) && packageName !in Profiles.allowedNow(this))) {
             Log.d(TAG, "Filtering system package: $packageName")
             return
         }
@@ -189,11 +191,11 @@ class AccessibilityMonitorService : AccessibilityService() {
         }
     }
 
-    private fun notAllowed(pkg: String): Boolean {
+    private fun notAllowed(pkg: String, cls: String? = null): Boolean {
         val allowed = Profiles.allowedNow(this)
         // a permission question or Google sign-in that the game in front just opened is part of using that game
         val inAllowedApp = appInFront?.let { it in allowed } == true
-        return Enforcer.shouldSendHome(pkg, packageName, allowed, keyboardPackages(), Preferences.isKidMode(this), ParentSession.isUnlocked(), inAllowedApp)
+        return Enforcer.shouldSendHome(pkg, packageName, allowed, keyboardPackages(), Preferences.isKidMode(this), ParentSession.isUnlocked(), inAllowedApp, cls)
     }
 
     /** The parent just blocked an app from afar: if the child is in it, it closes now rather than the next time it is opened. */

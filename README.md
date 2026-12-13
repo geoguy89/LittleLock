@@ -265,6 +265,10 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.16.3
+
+- **Subway Surfers (and other games) start again**: the Play Store sheet a game opens as it starts (an "update" or "get this app" pop-up) is let through while that game is in use. The Play Store itself, and its screens for paying, are still sent home - a game can't be used as a way into the store. The game stays the app in use while the pop-up shows, so the Google pop-up that follows is let through too.
+
 ## 1.16.2
 
 - **"Why did it close?"**: LittleLock remembers the last windows it sent back home - which app, which of its screens, and what the child was using at the time. Send `log` in Discord to see them (handy when an allowed game closes as it starts: it shows what the game tried to open).

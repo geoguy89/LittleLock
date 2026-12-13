@@ -20,6 +20,18 @@ object Enforcer {
         "com.google.android.play.games"
     )
 
+    const val PLAY_STORE = "com.android.vending"
+
+    /**
+     * A Play Store pop-up a game opens as it starts (an "update" or "get this app" sheet): it comes up as a plain view - a dialog or a
+     * sheet over the game. The shop itself, and its screens for paying, are whole screens of their own ("...Activity"), and are
+     * still sent home - so a game can't be used as a way into the store, or to spend money there.
+     */
+    fun isPopUp(className: String?): Boolean = className != null && !className.endsWith("Activity")
+
+    /** Windows that are part of using the app in front, not an app of their own: they never become "the app being used". */
+    fun isCompanion(packageName: String): Boolean = packageName in COMPANIONS || packageName == PLAY_STORE
+
     fun shouldSendHome(
         packageName: String?,
         ownPackage: String,
@@ -27,11 +39,13 @@ object Enforcer {
         exempt: Set<String>,
         kidMode: Boolean,
         parentUnlocked: Boolean,
-        inAllowedApp: Boolean = false
+        inAllowedApp: Boolean = false,
+        className: String? = null
     ): Boolean {
         if (!kidMode || parentUnlocked || packageName.isNullOrEmpty()) return false
         if (packageName == ownPackage || packageName in ALWAYS_ALLOWED) return false
         if (inAllowedApp && packageName in COMPANIONS) return false
+        if (inAllowedApp && packageName == PLAY_STORE && isPopUp(className)) return false
         return packageName !in allowed && packageName !in exempt
     }
 }

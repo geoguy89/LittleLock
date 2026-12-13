@@ -8,8 +8,8 @@ class EnforcerCompanionTest {
 
     private val allowed = setOf("com.example.game")
 
-    private fun home(pkg: String, inAllowedApp: Boolean) =
-        Enforcer.shouldSendHome(pkg, "com.littlelock.app", allowed, emptySet(), kidMode = true, parentUnlocked = false, inAllowedApp = inAllowedApp)
+    private fun home(pkg: String, inAllowedApp: Boolean, cls: String? = null) =
+        Enforcer.shouldSendHome(pkg, "com.littlelock.app", allowed, emptySet(), kidMode = true, parentUnlocked = false, inAllowedApp = inAllowedApp, className = cls)
 
     @Test
     fun a_games_permission_question_and_google_sign_in_are_let_through() {
@@ -20,10 +20,20 @@ class EnforcerCompanionTest {
     }
 
     @Test
+    fun a_play_store_pop_up_over_a_game_is_let_through() {
+        // Subway Surfers: the Play Store sheet that slides up as it starts
+        assertFalse(home("com.android.vending", inAllowedApp = true, cls = "androidx.compose.ui.platform.ComposeView"))
+        assertTrue(Enforcer.isCompanion("com.android.vending"))
+    }
+
+    @Test
     fun but_not_from_the_home_screen_and_never_the_play_store() {
         assertTrue(home("com.google.android.gms", inAllowedApp = false))
         assertTrue(home("com.google.android.permissioncontroller", inAllowedApp = false))
         assertTrue(home("com.android.vending", inAllowedApp = true))                        // the Play Store is a whole shop
+        assertTrue(home("com.android.vending", inAllowedApp = true, cls = "com.google.android.finsky.activities.MainActivity"))
+        assertTrue(home("com.android.vending", inAllowedApp = true, cls = "com.google.android.finsky.billing.acquire.LockToPortraitUiBuilderHostActivity"))
+        assertTrue(home("com.android.vending", inAllowedApp = false, cls = "androidx.compose.ui.platform.ComposeView"))
         assertTrue(home("com.other.game", inAllowedApp = true))
     }
 }
