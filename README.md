@@ -265,6 +265,10 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.16.1
+
+- **New games no longer bounce back to LittleLock**: the windows an allowed app opens on purpose - Android's permission questions ("Allow notifications?" on a game's first start), Google sign-in and Google Play Games - are let through while that app is in use. From the home screen they are still sent back, and the Play Store never is.
+
 ## 1.16.0 - a gentle bedtime
 
 - **Warning before the lock** (Settings > Screen time, on by default): 10 minutes before bedtime (or before the daily limit or an extension runs out) a clock fades in, big, in the upper middle of the screen - a moon in a ring that empties as the time runs down, and the minutes left - then shrinks up into the top left corner, small and a little see-through. At 5 minutes and at 1 minute it comes back to the middle with a friendly note under it, then returns to its corner. In the last minute it counts the seconds, the screen slowly dims and the sound fades down; in the last seconds the screen goes nearly dark and the good-night page fades in out of it. Everything fades in and out - nothing pops - and none of it can be touched, so games and videos carry on underneath.

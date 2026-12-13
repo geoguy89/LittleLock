@@ -46,6 +46,7 @@ class AccessibilityMonitorService : AccessibilityService() {
             "com.android.permissioncontroller",
             "com.google.android.permissioncontroller",
             "com.google.android.gms",
+            "com.google.android.play.games",
             "com.google.android.googlequicksearchbox",
             "com.google.android.apps.nexuslauncher",
             "com.google.android.apps.turbo",
@@ -188,8 +189,12 @@ class AccessibilityMonitorService : AccessibilityService() {
         }
     }
 
-    private fun notAllowed(pkg: String): Boolean = Enforcer.shouldSendHome(pkg, packageName,
-        Profiles.allowedNow(this), keyboardPackages(), Preferences.isKidMode(this), ParentSession.isUnlocked())
+    private fun notAllowed(pkg: String): Boolean {
+        val allowed = Profiles.allowedNow(this)
+        // a permission question or Google sign-in that the game in front just opened is part of using that game
+        val inAllowedApp = appInFront?.let { it in allowed } == true
+        return Enforcer.shouldSendHome(pkg, packageName, allowed, keyboardPackages(), Preferences.isKidMode(this), ParentSession.isUnlocked(), inAllowedApp)
+    }
 
     /** The parent just blocked an app from afar: if the child is in it, it closes now rather than the next time it is opened. */
     private fun recheckFront() {
