@@ -265,6 +265,10 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.18.1
+
+- **PIN pad & wrong PINs in Settings**: a new card under Parental controls has everything Discord can set - show or hide the lock button, the wrong-PIN penalty on or off, the minutes for the 2nd try and each try after, how many tries before the final message, your own warning and final message (empty: the standard ones), and "Forgive: nothing comes off tomorrow" (which also turns the PIN pad back on).
+
 ## 1.18.0 - a message on the screen
 
 - **Send a message to the tablet**: `say Dinner's ready - come downstairs!` in Discord puts a big card over whatever the child is doing (in your own words, capitals and emoji kept), pauses what was playing, and takes every touch until OK is tapped - OK works after 3 seconds, so it gets read. You hear back in Discord when it was seen. Sent while the screen is off, it's waiting when the tablet is next used (even after a restart).

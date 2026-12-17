@@ -192,6 +192,25 @@ class StoreScreenshots {
     }
 
     @Test
+    fun pin_pad_settings() {
+        Penalty.setOn(ctx, true)
+        Preferences.saveTimeSettings(ctx, TimeLimit.Settings(limitOn = true, limitMinutes = 240, bedOn = true, bedStartMin = 20 * 60, bedEndMin = 7 * 60))
+        ParentSession.unlock()
+        val a = Robolectric.buildActivity(SettingsActivity::class.java).setup().visible().get()
+        shadowOf(android.os.Looper.getMainLooper()).idle()
+        val target = a.findViewById<View>(R.id.cbParentButton)
+        var scroll: View? = target
+        while (scroll != null && scroll !is ScrollView) scroll = scroll.parent as? View
+        (scroll as? ScrollView)?.let { sv ->
+            var top = 0
+            var v: View? = target
+            while (v != null && v != sv) { top += v.top; v = v.parent as? View }
+            sv.scrollTo(0, (top - dp(90f).toInt()).coerceAtLeast(0))
+        }
+        save(shot(a), "09-pin-settings")
+    }
+
+    @Test
     fun visitor_wifi() {
         val a = Robolectric.buildActivity(VisitorWifiActivity::class.java).setup().visible().get()
         a.findViewById<EditText>(R.id.etSsid).setText("Smith Family Wi-Fi")

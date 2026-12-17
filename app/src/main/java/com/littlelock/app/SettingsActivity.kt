@@ -81,6 +81,46 @@ class SettingsActivity : AppCompatActivity() {
         showProfiles()
         showVisitor()
         showBrightness()
+        showPinPad()
+    }
+
+    /** The lock button and the wrong-PIN penalty - the same settings Discord changes ( parent button,  penalty ...). */
+    private fun showPinPad() {
+        binding.cbParentButton.setOnCheckedChangeListener(null)
+        binding.cbParentButton.isChecked = Preferences.isParentButton(this)
+        binding.cbParentButton.setOnCheckedChangeListener { _, on -> Preferences.setParentButton(this, on) }
+        binding.cbPenalty.setOnCheckedChangeListener(null)
+        binding.cbPenalty.isChecked = Penalty.isOn(this)
+        binding.llPenalty.visibility = if (Penalty.isOn(this)) View.VISIBLE else View.GONE
+        binding.cbPenalty.setOnCheckedChangeListener { _, on ->
+            Penalty.setOn(this, on)
+            binding.llPenalty.visibility = if (on) View.VISIBLE else View.GONE
+            showPenaltyStatus()
+        }
+        val tiers = Penalty.tiers(this)
+        binding.etPenaltyFirst.setText(tiers.first().toString())
+        binding.etPenaltyNext.setText(tiers.last().toString())
+        binding.etPenaltyLimit.setText(Penalty.attemptLimit(this).toString())
+        binding.etPenaltyMessage.setText(Penalty.customMessage(this).orEmpty())
+        binding.etPenaltyFinal.setText(Penalty.customFinal(this).orEmpty())
+        showPenaltyStatus()
+    }
+
+    private fun showPenaltyStatus() {
+        binding.tvPenaltyStatus.text = getString(R.string.penalty_status, Penalty.statusText(this), Penalty.message(this))
+    }
+
+    /** Takes the penalty fields as they are (a blank message: the standard one; numbers out of range: left as they were). */
+    private fun savePenalty() {
+        val first = binding.etPenaltyFirst.text?.toString()?.trim()?.toIntOrNull()
+        val next = binding.etPenaltyNext.text?.toString()?.trim()?.toIntOrNull()
+        val old = Penalty.tiers(this)
+        if (first != null && next != null && first in 1..TimeLimit.MAX_LIMIT && next in 1..TimeLimit.MAX_LIMIT &&
+            (first != old.first() || next != old.last())) Penalty.setTiers(this, listOf(first, next))
+        binding.etPenaltyLimit.text?.toString()?.trim()?.toIntOrNull()?.let { if (it in 2..10) Penalty.setAttemptLimit(this, it) }
+        Penalty.setMessage(this, binding.etPenaltyMessage.text?.toString())
+        Penalty.setFinalMessage(this, binding.etPenaltyFinal.text?.toString())
+        showPenaltyStatus()
     }
 
     /** The brightness slider: on once the parent wants it and Android lets LittleLock change the brightness. */
@@ -470,6 +510,17 @@ class SettingsActivity : AppCompatActivity() {
                 .putExtra(PinLockActivity.EXTRA_MODE, PinLockActivity.MODE_SET)
                 .putExtra(PinLockActivity.EXTRA_NEXT, PinLockActivity.NEXT_NONE))
         }
+        binding.btnPenaltySave.setOnClickListener {
+            savePenalty()
+            showPinPad()
+            Toast.makeText(this, R.string.penalty_saved, Toast.LENGTH_SHORT).show()
+        }
+        binding.btnPenaltyClear.setOnClickListener {
+            Penalty.clear(this)
+            Preferences.resetFailedPins(this)          // the PIN pad back on too
+            showPenaltyStatus()
+            Toast.makeText(this, R.string.penalty_cleared, Toast.LENGTH_SHORT).show()
+        }
         binding.btnSaveWebhook.setOnClickListener {
             saveSettings()
             Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show()
@@ -651,6 +702,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun saveSettings() {
+        savePenalty()
         val name = DiscordRemote.cleanName(binding.etTabletName.text?.toString().orEmpty())
         if (DiscordRemote.isUsableName(name)) Preferences.setTabletName(this, name)
         else Toast.makeText(this, getString(R.string.remote_tablet_bad, name), Toast.LENGTH_LONG).show()

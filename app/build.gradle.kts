@@ -29,8 +29,8 @@ android {
         applicationId = "com.littlelock.app"
         minSdk = 29
         targetSdk = 36
-        versionCode = 36
-        versionName = "1.18.0"
+        versionCode = 37
+        versionName = "1.18.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

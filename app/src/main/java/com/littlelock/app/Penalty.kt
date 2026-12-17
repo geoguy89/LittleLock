@@ -175,7 +175,8 @@ object Penalty {
 
     /** "30 min, then 1 h per wrong try after the warning". */
     fun stepsText(t: List<Int>): String = if (t.size == 1 || t.first() == t.last()) "${TimeLimit.durationText(t.first() * 60_000L)} per wrong try after the warning"
-        else t.joinToString(", then ") { TimeLimit.durationText(it * 60_000L) } + " per wrong try after the warning (the last one for every try after that)"
+        else t.joinToString(", then ") { TimeLimit.durationText(it * 60_000L) } + " per wrong try after the warning" +
+            if (t.size > 2) " (the last one for every try after that)" else ""
 
     private fun prefs(context: Context) = Preferences.getPrefs(context)
 }
