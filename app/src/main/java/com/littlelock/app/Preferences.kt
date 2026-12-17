@@ -230,17 +230,21 @@ object Preferences {
      */
     fun timeSettings(context: Context, now: Long = System.currentTimeMillis(), forId: String? = null): TimeLimit.Settings {
         val base = deviceTime(context, now)
-        if (!Profiles.limitsPerChild(context)) return base
+        if (!Profiles.limitsPerChild(context)) return withPenalty(context, base, Penalty.TABLET, now)
         val child = forId?.let { Profiles.get(context, it) } ?: Profiles.timeTarget(context)
         val t = child.time
-        return base.copy(
+        return withPenalty(context, base.copy(
             limitOn = t.limitOn, limitMinutes = t.limitMinutes,
-            usedMs = if (child.usedDay == today(context, now)) t.usedMs else Penalty.startingUsedMs(context, child.id, today(context, now)),
+            usedMs = if (child.usedDay == today(context, now)) t.usedMs else if (Penalty.usesLimit(context, t.limitOn, t.bedOn)) Penalty.startingUsedMs(context, child.id, today(context, now)) else 0L,
             forceLock = t.forceLock, extendedUntil = t.extendedUntil,
             bedOn = t.bedOn, bedStartMin = t.bedStartMin, bedEndMin = t.bedEndMin,
             bedWeekendOn = t.bedWeekendOn, bedWeekendStartMin = t.bedWeekendStartMin, bedWeekendEndMin = t.bedWeekendEndMin
-        )
+        ), child.id, now)
     }
+
+    /** A wrong-PIN penalty for today that comes off bedtime (the default, see [Penalty.usesBedtime]): today's bedtime starts that much earlier. */
+    private fun withPenalty(context: Context, s: TimeLimit.Settings, who: String, now: Long): TimeLimit.Settings =
+        if (!Penalty.usesBedtime(context, s.limitOn, s.bedOn)) s else s.copy(bedEarlyMin = Penalty.pendingMinutes(context, who, today(context, now)))
 
     fun saveTimeSettings(context: Context, s: TimeLimit.Settings, now: Long = System.currentTimeMillis(), forId: String? = null) {
         if (!Profiles.limitsPerChild(context)) {
@@ -261,7 +265,7 @@ object Preferences {
         return TimeLimit.Settings(
             limitOn = p.getBoolean(KEY_LIMIT_ON, false),
             limitMinutes = p.getInt(KEY_LIMIT_MIN, 60),
-            usedMs = if (sameDay) p.getLong(KEY_USED_MS, 0L) else Penalty.startingUsedMs(context, Penalty.TABLET, dayKey(p, now)),   // a new day starts with any wrong-PIN penalty
+            usedMs = if (sameDay) p.getLong(KEY_USED_MS, 0L) else if (Penalty.usesLimit(context, p.getBoolean(KEY_LIMIT_ON, false), p.getBoolean(KEY_BED_ON, true))) Penalty.startingUsedMs(context, Penalty.TABLET, dayKey(p, now)) else 0L,   // a new day starts with any wrong-PIN penalty
             forceLock = p.getBoolean(KEY_FORCE_LOCK, false),
             extendedUntil = p.getLong(KEY_EXTENDED_UNTIL, 0L),
             bedOn = p.getBoolean(KEY_BED_ON, true),

@@ -65,6 +65,18 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         else "🙈 Parent button hidden - there's no lock button for the child to try. You can still get in on the tablet: hold the empty top-right corner (or the bottom-right one on the bedtime page) for 10 seconds. Holding it 3 seconds still opens visitor Wi-Fi."
     }
 
+    /** What the penalty will really come off with what is set now (the choice, or the other one when the choice isn't set up). */
+    private fun targetNote(): String {
+        val s = Preferences.timeSettings(context)
+        return when {
+            Penalty.usesBedtime(context, s.limitOn, s.bedOn) -> " It makes tomorrow's bedtime start that much earlier" +
+                (if (Penalty.target(context) == Penalty.Target.LIMIT) " (there's no daily limit, so bedtime it is)." else ".")
+            Penalty.usesLimit(context, s.limitOn, s.bedOn) -> " It comes off tomorrow's daily limit" +
+                (if (Penalty.target(context) == Penalty.Target.BEDTIME) " (there's no bedtime, so the daily limit it is)." else ".")
+            else -> " Note: there's no bedtime and no daily limit, so it won't change anything until you set one (bedtime 8pm to 7am)."
+        }
+    }
+
     /** The final message as the child would see it today, if they used every try. */
     private fun finalPreview(): String {
         val tiers = Penalty.tiers(context)
@@ -79,7 +91,7 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         RemoteCommands.PenaltyPart.ON -> {
             Penalty.setOn(context, true)
             "⏬ Wrong-PIN penalty on. The first wrong parent PIN each day shows the warning; every try after it takes time off tomorrow's daily limit (${Penalty.stepsText(Penalty.tiers(context))})." +
-                (if (Preferences.timeSettings(context).limitOn) "" else " Note: there is no daily limit right now, so the time taken off won't change anything until you set one (limit 2h).") +
+                targetNote() +
                 "\nThe warning says: \"${Penalty.message(context)}\""
         }
         RemoteCommands.PenaltyPart.OFF -> { Penalty.setOn(context, false); "⏬ Wrong-PIN penalty off (time already taken off tomorrow stays - send  penalty clear  to let it go)." }
@@ -94,6 +106,8 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
             Penalty.setMessage(context, c.message)
             "⏬ The warning now says: \"${Penalty.message(context)}\""
         }
+        RemoteCommands.PenaltyPart.FROM_BEDTIME -> { Penalty.setTarget(context, Penalty.Target.BEDTIME); "⏬ The penalty now comes off tomorrow's **bedtime** - the tablet locks down that much earlier." + targetNote() }
+        RemoteCommands.PenaltyPart.FROM_LIMIT -> { Penalty.setTarget(context, Penalty.Target.LIMIT); "⏬ The penalty now comes off tomorrow's **daily limit** (counted as time already used)." + targetNote() }
         RemoteCommands.PenaltyPart.LIMIT -> {
             Penalty.setAttemptLimit(context, c.limit ?: Penalty.DEFAULT_LIMIT)
             "⏬ After ${Penalty.attemptLimit(context)} wrong parent PINs in a day the final message shows and the PIN pad turns off until tomorrow."

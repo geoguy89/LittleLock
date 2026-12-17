@@ -61,7 +61,7 @@ object PinAlert {
         val url = Preferences.getWebhookUrl(context)
         if (url.isNullOrEmpty() || !Preferences.isWrongPinNotifEnabled(context)) return
         val body = tryText(digits, pad, s, lock, now) + (text(event, s, lock, now)?.let { "\n$it" } ?: "") +
-            (strike?.let { "\n" + strikeText(it) } ?: "")
+            (strike?.let { "\n" + strikeText(it, Penalty.effectText(context, it.tomorrowTotal, now)) } ?: "")
         val title = if (event == PinGuard.Event.LOCKOUT || event == PinGuard.Event.BLOCKED) "🔒 PIN pad locked" else "🔑 Wrong PIN"
         Thread { DiscordWebhookService.sendNote(url, Preferences.titled(context, title), body) }.start()
     }
@@ -73,13 +73,12 @@ object PinAlert {
     }
 
     /** What the wrong-PIN penalty did with this try. */
-    fun strikeText(k: Penalty.Strike): String = when {
-        k.final -> "🚫 Attempt limit reached - the final message was shown and the PIN pad is off until tomorrow. " +
-            "${TimeLimit.durationText(k.tomorrowTotal * 60_000L)} comes off tomorrow's play time in all" +
-            (if (k.minutes > 0) " (${TimeLimit.durationText(k.minutes * 60_000L)} for this try)" else "") + ". Send  pin reset  to turn the pad back on,  penalty clear  to forgive."
+    /** What the penalty did with this try; [effect] says what the total does tomorrow ([Penalty.effectText]). */
+    fun strikeText(k: Penalty.Strike, effect: String): String = when {
+        k.final -> "🚫 Attempt limit reached - the final message was shown and the PIN pad is off until tomorrow. In all: $effect." +
+            " Send  pin reset  to turn the pad back on,  penalty clear  to forgive."
         k.warn -> "⚠️ The warning was shown (wrong-PIN penalty is on)."
-        else -> "⏬ ${TimeLimit.durationText(k.minutes * 60_000L)} comes off tomorrow's play time" +
-            " (${TimeLimit.durationText(k.tomorrowTotal * 60_000L)} in all so far). Send  penalty clear  to let it go."
+        else -> "⏬ +${TimeLimit.durationText(k.minutes * 60_000L)} for this try. So far: $effect. Send  penalty clear  to let it go."
     }
 
     /** The lock just ended (morning, extension, unlock): sum up the wrong PINs typed while it lasted, if there were several. */

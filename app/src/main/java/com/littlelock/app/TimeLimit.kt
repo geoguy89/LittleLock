@@ -33,7 +33,9 @@ object TimeLimit {
         val volumeMax: Int = VolumeLock.OFF,                 // the loudest the media volume may go, in percent (OFF = no volume lock); tablet-wide
         val bedWeekendOn: Boolean = false,                   // Friday and Saturday nights have their own times (else every night is the same)
         val bedWeekendStartMin: Int = DEFAULT_WEEKEND_START,
-        val bedWeekendEndMin: Int = DEFAULT_WEEKEND_END
+        val bedWeekendEndMin: Int = DEFAULT_WEEKEND_END,
+        /** A wrong-PIN penalty with no daily limit: today's bedtime starts this many minutes early (worked out each time, not saved). */
+        val bedEarlyMin: Int = 0
     ) {
         /** How long the nightly lockdown lasts, from the start time to the morning time (across midnight if need be). */
         val bedMinutes: Int get() = span(bedStartMin, bedEndMin)
@@ -113,7 +115,7 @@ object TimeLimit {
         if (s.extendedUntil > now) {
             return if (state(s, s.extendedUntil, tz).locked) Upcoming(s.extendedUntil, Coming.EXTENSION_END) else null
         }
-        val bed = nextBedStart(s, now, tz).takeIf { it > 0 }?.let { Upcoming(it, Coming.BEDTIME) }
+        val bed = nextBedStart(s, now, tz).takeIf { it > 0 }?.let { Upcoming(it - s.bedEarlyMin * 60_000L, Coming.BEDTIME) }
         val limit = if (s.limitOn) Upcoming(now + (s.limitMinutes * 60_000L - s.usedMs).coerceAtLeast(0L), Coming.LIMIT) else null
         return listOfNotNull(bed, limit).minByOrNull { it.at }
     }
@@ -145,6 +147,11 @@ object TimeLimit {
             return State(false, Why.OPEN, if (s.limitOn) (limitMs - s.usedMs).coerceAtLeast(0) else Long.MAX_VALUE, s.extendedUntil)
         }
         if (s.forceLock) return State(true, Why.FORCED, 0L, s.extendedUntil)
+        if (s.bedOn && s.bedEarlyMin > 0) {
+            // a wrong-PIN penalty: tonight's bedtime starts early
+            val start = nextBedStart(s, now, tz)
+            if (start > 0 && now >= start - s.bedEarlyMin * 60_000L) return State(true, Why.BEDTIME, 0L, s.extendedUntil, bedEnd(s, start, tz))
+        }
         val bedEnds = bedEnd(s, now, tz)
         if (bedEnds > 0) return State(true, Why.BEDTIME, 0L, s.extendedUntil, bedEnds)
         if (s.limitOn && s.usedMs >= limitMs) return State(true, Why.LIMIT, 0L, s.extendedUntil)

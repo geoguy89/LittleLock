@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  */
 object RemoteCommands {
 
-    enum class PenaltyPart { STATUS, ON, OFF, TIERS, MESSAGE, CLEAR, LIMIT, FINAL }
+    enum class PenaltyPart { STATUS, ON, OFF, TIERS, MESSAGE, CLEAR, LIMIT, FINAL, FROM_BEDTIME, FROM_LIMIT }
 
     sealed class Command {
         object Status : Command()
@@ -86,7 +86,7 @@ object RemoteCommands {
     private const val DAY_HINT = "Try  new day at 6am  (when used time and app use start over; midnight is the usual)"
     private const val VOLUME_HINT = "Try  volume 40  (no louder than 40%)  ·  volume lock  (no louder than it is now)  ·  volume off  ·  mute"
     private const val APP_HINT = "Try  allow youtube  ·  block youtube  ·  allowed"
-    private const val PENALTY_HINT = "Try  penalty on  ·  penalty off  ·  penalty 30 60  (minutes for the 2nd try, then each try after)  ·  penalty message Your words here  ·  penalty message default  ·  penalty limit 4  ·  penalty final Your words ({penalty} {left} {start} {end})  ·  penalty clear  ·  penalty"
+    private const val PENALTY_HINT = "Try  penalty on  ·  penalty off  ·  penalty 30 60  (minutes for the 2nd try, then each try after)  ·  penalty message Your words here  ·  penalty message default  ·  penalty from bedtime (default)  ·  penalty from limit  ·  penalty limit 4  ·  penalty final Your words ({penalty} {left} {start} {end})  ·  penalty clear  ·  penalty"
     private const val PIN_HINT = "Try  pin tries  (wrong PINs today)  ·  pin reset  (turn the PIN pad back on)"
     private val PERCENT = Regex("""^(\d{1,3})\s*(?:%|percent|pct)?$""")
 
@@ -170,6 +170,8 @@ object RemoteCommands {
         rest in listOf("on", "yes") -> Command.Penalty(PenaltyPart.ON)
         rest in listOf("off", "no") -> Command.Penalty(PenaltyPart.OFF)
         rest in listOf("clear", "cancel", "forgive", "reset") -> Command.Penalty(PenaltyPart.CLEAR)
+        rest in listOf("from bedtime", "off bedtime", "bedtime", "from bed", "bed") -> Command.Penalty(PenaltyPart.FROM_BEDTIME)
+        rest in listOf("from limit", "off limit", "from daily limit", "daily limit", "from daily", "daily", "from time", "play time") -> Command.Penalty(PenaltyPart.FROM_LIMIT)
         rest.startsWith("limit") || rest.startsWith("tries") || rest.startsWith("attempts") ->
             rest.substringAfter(' ', "").trim().toIntOrNull()?.takeIf { it in 2..10 }?.let { Command.Penalty(PenaltyPart.LIMIT, limit = it) }
         rest == "final" || rest.startsWith("final ") -> {
@@ -316,7 +318,7 @@ object RemoteCommands {
 **Why did it close?** - log (what was sent back home lately, and from which app)
 **Message** - say Dinner's ready! (shows over whatever is on the screen until OK is tapped; you hear when it was seen)
 **Parent button** - parent button off (hide the lock button; hold the empty corner 10 s to get in) · parent button on
-**Wrong-PIN penalty** - penalty on · penalty off · penalty 30 60 (minutes off tomorrow: the 2nd wrong try, then each one after) · penalty message Your words · penalty message default · penalty clear · penalty · penalty limit 4 (tries before the final message; the pad is then off until tomorrow) · penalty final Your words ({penalty} {left} {start} {end} filled in) · penalty final default
+**Wrong-PIN penalty** - penalty on · penalty off · penalty from bedtime (default: tomorrow's bedtime starts earlier) · penalty from limit (off the daily limit instead) · penalty 30 60 (minutes off tomorrow: the 2nd wrong try, then each one after) · penalty message Your words · penalty message default · penalty clear · penalty · penalty limit 4 (tries before the final message; the pad is then off until tomorrow) · penalty final Your words ({penalty} {left} {start} {end} filled in) · penalty final default
 **Several tablets** - put the tablet's name first: max lock now · all lock now
 **Extend playtime** - extend 30 · extend 1h · extend until 8:30pm
 **Daily limit** - limit 90 · limit 2h · limit off

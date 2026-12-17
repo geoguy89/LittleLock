@@ -265,6 +265,12 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.19.0 - the penalty comes off bedtime
+
+- **Wrong-PIN penalty comes off tomorrow's bedtime** (the new default): each wrong try moves tomorrow's lockdown earlier by its time - with an 8:00 PM bedtime and 30 min / 1 h: 7:30 PM after the 2nd try, 6:30 PM after the 3rd, 5:30 PM after the 4th (on Fridays and Saturdays it comes off the weekend bedtime). The bedtime countdown runs before the earlier time and `status` shows it. The final message says "Tomorrow the tablet locks down at 5:30 PM instead of 8:00 PM", and `{lock}` puts that time in your own wording.
+- **Or off the daily limit**: Settings > PIN pad & wrong PINs > "Take the penalty off", or `penalty from limit` / `penalty from bedtime` in Discord. If the chosen one isn't set up, the other is used, so a penalty always does something.
+- Discord's wrong-PIN reports say what the penalty does tomorrow ("tomorrow's bedtime starts 1 h 30 min early: it locks down at 6:30 PM instead of 8:00 PM").
+
 ## 1.18.1
 
 - **PIN pad & wrong PINs in Settings**: a new card under Parental controls has everything Discord can set - show or hide the lock button, the wrong-PIN penalty on or off, the minutes for the 2nd try and each try after, how many tries before the final message, your own warning and final message (empty: the standard ones), and "Forgive: nothing comes off tomorrow" (which also turns the PIN pad back on).

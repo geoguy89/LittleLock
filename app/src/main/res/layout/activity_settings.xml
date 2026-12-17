@@ -591,6 +591,31 @@
                     android:layout_marginStart="24dp"
                     android:orientation="vertical">
 
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/penalty_target_title"
+                        android:textColor="@color/littlelock_text_primary" />
+
+                    <RadioGroup
+                        android:id="@+id/rgPenaltyTarget"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content">
+
+                        <RadioButton
+                            android:id="@+id/rbPenaltyBedtime"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/penalty_target_bedtime" />
+
+                        <RadioButton
+                            android:id="@+id/rbPenaltyLimit"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/penalty_target_limit" />
+                    </RadioGroup>
+
                     <com.google.android.material.textfield.TextInputLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"

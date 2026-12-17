@@ -97,6 +97,12 @@ class SettingsActivity : AppCompatActivity() {
             binding.llPenalty.visibility = if (on) View.VISIBLE else View.GONE
             showPenaltyStatus()
         }
+        binding.rgPenaltyTarget.setOnCheckedChangeListener(null)
+        binding.rgPenaltyTarget.check(if (Penalty.target(this) == Penalty.Target.LIMIT) R.id.rbPenaltyLimit else R.id.rbPenaltyBedtime)
+        binding.rgPenaltyTarget.setOnCheckedChangeListener { _, id ->
+            Penalty.setTarget(this, if (id == R.id.rbPenaltyLimit) Penalty.Target.LIMIT else Penalty.Target.BEDTIME)
+            showPenaltyStatus()
+        }
         val tiers = Penalty.tiers(this)
         binding.etPenaltyFirst.setText(tiers.first().toString())
         binding.etPenaltyNext.setText(tiers.last().toString())

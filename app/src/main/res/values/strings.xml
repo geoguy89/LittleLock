@@ -88,10 +88,13 @@
     <string name="penalty_limit_hint">Wrong tries before the final message (the PIN pad then turns off until tomorrow)</string>
     <string name="penalty_message_hint">Warning after the 1st wrong try (empty: the standard one)</string>
     <string name="penalty_final_hint">Final message (empty: the standard one)</string>
-    <string name="penalty_fields_help">In the final message, {penalty} {left} {start} and {end} become the time taken off, the play time left tomorrow, when the tablet opens and when it would shut off.</string>
+    <string name="penalty_fields_help">In the final message, {penalty} {left} {start} {end} and {lock} become the time taken off, the play time left tomorrow, when the tablet opens, when it would shut off, and what time it locks down tomorrow.</string>
     <string name="penalty_save">Save the penalty settings</string>
     <string name="penalty_clear">Forgive: nothing comes off tomorrow</string>
     <string name="penalty_status">Now: %1$s.\nThe warning reads: \"%2$s\"</string>
+    <string name="penalty_target_title">Take the penalty off:</string>
+    <string name="penalty_target_bedtime">Tomorrow\'s bedtime - the tablet locks down that much earlier (default)</string>
+    <string name="penalty_target_limit">Tomorrow\'s daily limit - counted as time already used</string>
     <string name="penalty_saved">Penalty settings saved</string>
     <string name="penalty_cleared">Forgiven - nothing comes off tomorrow</string>
     <string name="notice_title">💬 A message for you</string>

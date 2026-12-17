@@ -79,6 +79,62 @@ class PenaltyTest {
     }
 
     @Test
+    fun with_no_daily_limit_the_penalty_starts_bedtime_early() {
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        val day0 = java.util.Calendar.getInstance(utc).apply { clear(); set(2026, java.util.Calendar.MARCH, 5) }.timeInMillis   // a Thursday
+        fun at(d: Int, h: Int, m: Int = 0) = day0 + d * day + h * 3_600_000L + m * 60_000L
+        val s = TimeLimit.Settings(bedOn = true, bedStartMin = 20 * 60, bedEndMin = 7 * 60, bedEarlyMin = 150)
+        assertFalse(TimeLimit.state(s, at(0, 17, 29), utc).locked)
+        val st = TimeLimit.state(s, at(0, 17, 30), utc)                           // 8 PM - 2 h 30 min
+        assertTrue(st.locked)
+        assertEquals(TimeLimit.Why.BEDTIME, st.why)
+        assertEquals(at(1, 7), st.bedEndsAt)                                       // still wakes at 7 AM
+        assertEquals(at(0, 17, 30), TimeLimit.nextLock(s, at(0, 12), utc)!!.at)   // the countdown and  status  know
+        val t = Penalty.Tomorrow(150, null, null, at(1, 7), null, bedAt = at(1, 20), lockAt = at(1, 17, 30))
+        val m = Penalty.defaultFinal(t, utc)
+        assertTrue(m, m.contains("Tomorrow the tablet locks down at 5:30 PM instead of 8:00 PM."))
+        Penalty.setFinalMessage(ctx, "Locks at {lock}.")
+        assertEquals("Locks at 5:30 PM.", Penalty.finalMessage(ctx, t, utc))
+    }
+
+    @Test
+    fun the_penalty_day_gets_the_early_bedtime_and_the_used_time_stays_honest() {
+        Penalty.setOn(ctx, true)
+        Preferences.saveTimeSettings(ctx, TimeLimit.Settings(limitOn = false, bedOn = true, bedStartMin = 20 * 60, bedEndMin = 7 * 60))
+        val now = System.currentTimeMillis()
+        repeat(3) { Penalty.strike(ctx, now) }                                     // warning, 30, 60
+        val tomorrow = Preferences.timeSettings(ctx, now + day)
+        assertEquals(90, tomorrow.bedEarlyMin)
+        assertEquals(0L, tomorrow.usedMs)                                          // not counted as used (there is no limit)
+        assertEquals(0, Preferences.timeSettings(ctx, now).bedEarlyMin)           // not today
+        // with a daily limit as well, bedtime still takes it (the parent's choice): an earlier bedtime, nothing used up
+        Preferences.saveTimeSettings(ctx, TimeLimit.Settings(limitOn = true, limitMinutes = 120, bedOn = true, bedStartMin = 20 * 60, bedEndMin = 7 * 60))
+        val both = Preferences.timeSettings(ctx, now + day)
+        assertEquals(90, both.bedEarlyMin)
+        assertEquals(0L, both.usedMs)
+    }
+
+    @Test
+    fun bedtime_by_default_or_the_daily_limit_if_the_parent_chooses() {
+        assertEquals(Penalty.Target.BEDTIME, Penalty.target(ctx))
+        assertTrue(Penalty.usesBedtime(ctx, limitOn = true, bedOn = true))         // both set: bedtime (the default)
+        assertTrue(Penalty.usesLimit(ctx, limitOn = true, bedOn = false))          // no bedtime: the daily limit
+        Penalty.setTarget(ctx, Penalty.Target.LIMIT)
+        assertTrue(Penalty.usesLimit(ctx, limitOn = true, bedOn = true))           // the parent's choice
+        assertTrue(Penalty.usesBedtime(ctx, limitOn = false, bedOn = true))        // no limit: bedtime
+        Penalty.setOn(ctx, true)
+        Preferences.saveTimeSettings(ctx, TimeLimit.Settings(limitOn = true, limitMinutes = 120, bedOn = true, bedStartMin = 20 * 60, bedEndMin = 7 * 60))
+        val now = System.currentTimeMillis()
+        repeat(2) { Penalty.strike(ctx, now) }                                     // warning, 30
+        val t = Preferences.timeSettings(ctx, now + day)
+        assertEquals(0, t.bedEarlyMin)
+        assertEquals(30 * 60_000L, t.usedMs)
+        assertEquals(RemoteCommands.Command.Penalty(RemoteCommands.PenaltyPart.FROM_BEDTIME), RemoteCommands.parse("penalty from bedtime"))
+        assertEquals(RemoteCommands.Command.Penalty(RemoteCommands.PenaltyPart.FROM_LIMIT), RemoteCommands.parse("penalty from limit"))
+        assertEquals(RemoteCommands.Command.Penalty(RemoteCommands.PenaltyPart.LIMIT, limit = 4), RemoteCommands.parse("penalty limit 4"))
+    }
+
+    @Test
     fun tiers_and_the_standard_message() {
         assertEquals(listOf(15, 45), Penalty.parseTiers("15,45"))
         assertNull(Penalty.parseTiers("0"))
