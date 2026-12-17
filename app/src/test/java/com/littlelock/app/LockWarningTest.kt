@@ -45,6 +45,13 @@ class LockWarningTest {
     }
 
     @Test
+    fun status_says_when_it_locks_next() {
+        val st = RemoteCommands.status(s, at(5, 18, 40), utc)
+        assertTrue(st, st.contains("Next lock: 8:00 PM - bedtime (in 1 h 20 min)"))
+        assertTrue(RemoteCommands.status(s, at(5, 21), utc).contains("Bedtime lockdown until 7:00 AM"))
+    }
+
+    @Test
     fun the_clock_notes_and_dimming() {
         assertEquals("10 min", LockWarning.clockText(10 * 60_000L))
         assertEquals("2 min", LockWarning.clockText(61_000L))

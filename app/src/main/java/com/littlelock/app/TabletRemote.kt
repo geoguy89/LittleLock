@@ -8,6 +8,8 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
     override fun run(c: RemoteCommands.Command): String = when (c) {
         is RemoteCommands.Command.WebFilter -> filter(c.on)
         is RemoteCommands.Command.Ads -> ads(c.on)
+        is RemoteCommands.Command.ParentButton -> parentButton(c.on)
+        is RemoteCommands.Command.Penalty -> penalty(c)
         is RemoteCommands.Command.Block -> change(c.app, open = false)
         is RemoteCommands.Command.Allow -> change(c.app, open = true)
         is RemoteCommands.Command.Pin -> pin(c.reset)
@@ -15,7 +17,9 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         else -> appsText()
     }
 
-    override fun settingsText(): String = "Web filter: ${filterState()}\n${appsText()}"
+    override fun settingsText(): String = "Web filter: ${filterState()}\n" +
+        "Parent button: " + (if (Preferences.isParentButton(context)) "shown" else "hidden (hold the empty corner 10 s to get in)") + "\n" +
+        "Wrong-PIN penalty: ${Penalty.statusText(context)}\n${appsText()}"
 
     private fun pin(reset: Boolean): String {
         val now = System.currentTimeMillis()
@@ -41,6 +45,37 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         on -> "🌐 Web filter on: adult sites are blocked, and Google, Bing and YouTube use their safe versions." +
             if (WebFilter.blocksAds(context)) " Ads are blocked too." else ""
         else -> "🌐 Web filter off."
+    }
+
+    private fun parentButton(on: Boolean?): String {
+        if (on == null) return if (Preferences.isParentButton(context)) "🔑 The parent button (the lock) shows. Send  parent button off  to hide it."
+            else "🙈 The parent button is hidden. To get in on the tablet, hold the empty top-right corner for 10 seconds. Send  parent button on  to show it."
+        Preferences.setParentButton(context, on)
+        return if (on) "🔑 The parent button shows again."
+        else "🙈 Parent button hidden - there's no lock button for the child to try. You can still get in on the tablet: hold the empty top-right corner (or the bottom-right one on the bedtime page) for 10 seconds. Holding it 3 seconds still opens visitor Wi-Fi."
+    }
+
+    private fun penalty(c: RemoteCommands.Command.Penalty): String = when (c.what) {
+        RemoteCommands.PenaltyPart.STATUS -> "⏬ Wrong-PIN penalty: ${Penalty.statusText(context)}.\nThe warning says: \"${Penalty.message(context)}\"" +
+            if (Penalty.isOn(context)) "" else "\nSend  penalty on  to start it."
+        RemoteCommands.PenaltyPart.ON -> {
+            Penalty.setOn(context, true)
+            "⏬ Wrong-PIN penalty on. The first wrong parent PIN each day shows the warning; every try after it takes time off tomorrow's daily limit (${Penalty.stepsText(Penalty.tiers(context))})." +
+                (if (Preferences.timeSettings(context).limitOn) "" else " Note: there is no daily limit right now, so the time taken off won't change anything until you set one (limit 2h).") +
+                "\nThe warning says: \"${Penalty.message(context)}\""
+        }
+        RemoteCommands.PenaltyPart.OFF -> { Penalty.setOn(context, false); "⏬ Wrong-PIN penalty off (time already taken off tomorrow stays - send  penalty clear  to let it go)." }
+        RemoteCommands.PenaltyPart.CLEAR -> { Penalty.clear(context); "⏬ Forgiven: nothing comes off tomorrow, and today's count starts over." }
+        RemoteCommands.PenaltyPart.TIERS -> {
+            Penalty.setTiers(context, c.tiers ?: Penalty.DEFAULT_TIERS)
+            "⏬ Penalty set: ${Penalty.stepsText(Penalty.tiers(context))}" +
+                (if (Penalty.isOn(context)) "." else " - it is off; send  penalty on  to start it.") +
+                (if (Penalty.customMessage(context) != null) "\n(Your own warning message is kept - check it still matches:  penalty)" else "")
+        }
+        RemoteCommands.PenaltyPart.MESSAGE -> {
+            Penalty.setMessage(context, c.message)
+            "⏬ The warning now says: \"${Penalty.message(context)}\""
+        }
     }
 
     private fun ads(on: Boolean?): String = when {

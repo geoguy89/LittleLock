@@ -33,14 +33,8 @@ class TimeUpActivity : AppCompatActivity() {
         setContentView(binding.root)
         binding.root.applySystemBarInsets()
         paint()
-        binding.btnParent.setOnClickListener {
-            pin.launch(
-                Intent(this, PinLockActivity::class.java)
-                    .putExtra(PinLockActivity.EXTRA_MODE, PinLockActivity.MODE_ENTER)
-                    .putExtra(PinLockActivity.EXTRA_NEXT, PinLockActivity.NEXT_RESULT)
-            )
-        }
-        Visitor.holdToAddWifi(binding.btnParent, this)          // held 3 seconds: a visiting adult adds Wi-Fi (even at bedtime)
+        binding.btnParent.setOnClickListener { askParent() }
+        Visitor.attachHolds(binding.btnParent, this) { askParent() }   // 3 s: visitor Wi-Fi (even at bedtime); hidden, 10 s: the parent
         // nothing here is a way out: Back does nothing
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {}
@@ -87,6 +81,7 @@ class TimeUpActivity : AppCompatActivity() {
         Idle.touch()
         binding.root.postDelayed(recheck, 3000)               // extended from afar (Discord): carry on to the apps
         NavBar.hideSystemBarIn(this)
+        binding.btnParent.alpha = if (Preferences.parentButtonHidden(this)) 0f else 1f
         AppClearer.service?.updateNavBar()
         // the parent extended it (or it was unlocked from afar): back to the apps
         val st = TimeLimit.state(Preferences.timeSettings(this), System.currentTimeMillis())
@@ -128,6 +123,12 @@ class TimeUpActivity : AppCompatActivity() {
             Toast.makeText(this, getString(R.string.time_extended, TimeLimit.clockText(until)), Toast.LENGTH_LONG).show()
             leave()
         }
+    }
+
+    private fun askParent() {
+        pin.launch(Intent(this, PinLockActivity::class.java)
+            .putExtra(PinLockActivity.EXTRA_MODE, PinLockActivity.MODE_ENTER)
+            .putExtra(PinLockActivity.EXTRA_NEXT, PinLockActivity.NEXT_RESULT))
     }
 
     private fun leave() {

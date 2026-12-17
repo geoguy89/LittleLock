@@ -18,7 +18,10 @@ class PinAlertTest {
         val t = PinAlert.text(PinGuard.Event.FIRST, PinGuard.State(wrong = 1), bed, now, utc)!!
         assertTrue(t, t.contains("during the bedtime lockdown"))
         assertTrue(t.contains("turns off until the lock ends"))
-        assertTrue(PinAlert.text(PinGuard.Event.FIRST, PinGuard.State(wrong = 1), open, now, utc)!!.contains("while the tablet was open"))
+        // every try is reported with the digits typed; while open there is nothing more to add for the first one
+        val tried = PinAlert.tryText("4820", "the parent PIN pad", PinGuard.State(wrong = 1), open, now, utc)
+        assertTrue(tried, tried.contains("**4 8 2 0** was typed on the parent PIN pad") && tried.contains("while the tablet was open"))
+        assertTrue(PinAlert.text(PinGuard.Event.FIRST, PinGuard.State(wrong = 1), open, now, utc) == null)
     }
 
     @Test

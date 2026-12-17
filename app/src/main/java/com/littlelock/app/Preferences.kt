@@ -49,6 +49,7 @@ object Preferences {
     private const val KEY_CLOSE_ON_HOME = "close_on_home"
     private const val KEY_CLEAR_BUTTON = "clear_apps_button"
     private const val KEY_LOCK_WARNING = "lock_warning"
+    private const val KEY_PARENT_BUTTON = "parent_button"
     private const val KEY_REMOTE_ON = "remote_on"
     private const val KEY_DISCORD_TOKEN = "discord_bot_token"
     private const val KEY_DISCORD_CHANNEL = "discord_channel"
@@ -129,6 +130,19 @@ object Preferences {
     fun setCloseOnHome(context: Context, on: Boolean) {
         getPrefs(context).edit().putBoolean(KEY_CLOSE_ON_HOME, on).apply()
     }
+
+    /**
+     * The lock button that opens the parent PIN pad shows (the default). Hidden (from Discord:  parent button off), the child sees no
+     * way in at all; the parent still gets in by holding the empty corner for 10 seconds (see [Visitor.attachHolds]).
+     */
+    fun isParentButton(context: Context): Boolean = getPrefs(context).getBoolean(KEY_PARENT_BUTTON, true)
+
+    fun setParentButton(context: Context, on: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_PARENT_BUTTON, on).apply()
+    }
+
+    /** The button is hidden right now (only in kid mode). */
+    fun parentButtonHidden(context: Context): Boolean = !isParentButton(context) && isKidMode(context)
 
     /** The little clock and notes before bedtime / the end of the time (on by default) - see [LockWarning]. */
     fun isLockWarning(context: Context): Boolean = getPrefs(context).getBoolean(KEY_LOCK_WARNING, true)
@@ -221,7 +235,7 @@ object Preferences {
         val t = child.time
         return base.copy(
             limitOn = t.limitOn, limitMinutes = t.limitMinutes,
-            usedMs = if (child.usedDay == today(context, now)) t.usedMs else 0L,
+            usedMs = if (child.usedDay == today(context, now)) t.usedMs else Penalty.startingUsedMs(context, child.id, today(context, now)),
             forceLock = t.forceLock, extendedUntil = t.extendedUntil,
             bedOn = t.bedOn, bedStartMin = t.bedStartMin, bedEndMin = t.bedEndMin,
             bedWeekendOn = t.bedWeekendOn, bedWeekendStartMin = t.bedWeekendStartMin, bedWeekendEndMin = t.bedWeekendEndMin
@@ -247,7 +261,7 @@ object Preferences {
         return TimeLimit.Settings(
             limitOn = p.getBoolean(KEY_LIMIT_ON, false),
             limitMinutes = p.getInt(KEY_LIMIT_MIN, 60),
-            usedMs = if (sameDay) p.getLong(KEY_USED_MS, 0L) else 0L,
+            usedMs = if (sameDay) p.getLong(KEY_USED_MS, 0L) else Penalty.startingUsedMs(context, Penalty.TABLET, dayKey(p, now)),   // a new day starts with any wrong-PIN penalty
             forceLock = p.getBoolean(KEY_FORCE_LOCK, false),
             extendedUntil = p.getLong(KEY_EXTENDED_UNTIL, 0L),
             bedOn = p.getBoolean(KEY_BED_ON, true),

@@ -38,7 +38,8 @@ class LauncherActivity : AppCompatActivity() {
         binding.root.applySystemBarInsets()
 
         binding.btnSettings.setOnClickListener { openParentArea() }
-        Visitor.holdToAddWifi(binding.btnSettings, this)        // held 3 seconds: a visiting adult adds Wi-Fi (nothing else)
+        // held 3 seconds: a visiting adult adds Wi-Fi; hidden by the parent, held 10 seconds: the parent's PIN pad
+        Visitor.attachHolds(binding.btnSettings, this) { openParentArea() }
         binding.btnClearApps.setOnClickListener {
             val svc = AppClearer.service
             if (svc == null) Toast.makeText(this, R.string.clear_apps_no_service, Toast.LENGTH_LONG).show() else svc.clearApps()
@@ -128,6 +129,7 @@ class LauncherActivity : AppCompatActivity() {
 
     /** Shows whatever the tablet is meant to show now: a child's apps, or the choice of who is using it. */
     fun refresh() {
+        binding.btnSettings.alpha = if (Preferences.parentButtonHidden(this)) 0f else 1f      // hidden: no sign of a way in
         binding.btnClearApps.visibility = if (Preferences.isClearAppsButton(this)) View.VISIBLE else View.GONE
         if (Profiles.look(this).accent != themedAccent) {
             recreate()                                   // each child has their own colour, which the theme has to be built with

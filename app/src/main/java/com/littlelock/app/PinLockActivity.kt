@@ -179,9 +179,16 @@ class PinLockActivity : AppCompatActivity() {
                     done()
                     return
                 }
-                PinAlert.wrongPin(this)
+                // the parent's pad, in kid mode: the wrong-PIN penalty (if the parent turned it on) - a warning first, then time off tomorrow
+                val strike = if (child == null && Preferences.isKidMode(this) && !ParentSession.isUnlocked()) Penalty.strike(this) else null
+                PinAlert.wrongPin(this, pin, strike, if (child == null) "the parent PIN pad" else "${child.name.ifEmpty { "a child" }}'s PIN pad")
                 placeKeys()
-                showError(blockedText() ?: getString(R.string.pin_error_wrong))
+                when {
+                    strike?.warn == true -> warnPenalty()
+                    strike != null && strike.minutes > 0 ->
+                        showError(getString(R.string.penalty_taken, TimeLimit.durationText(strike.minutes * 60_000L)))
+                    else -> showError(blockedText() ?: getString(R.string.pin_error_wrong))
+                }
             }
         }
         updatePinDisplay()
@@ -206,6 +213,16 @@ class PinLockActivity : AppCompatActivity() {
         if (wait <= 0) return null
         return if (wait < 60_000L) getString(R.string.pin_locked_out, (wait + 999) / 1000)
                else getString(R.string.pin_locked_out_min, ((wait + 59_999) / 60_000).toInt())
+    }
+
+    /** The first wrong parent PIN of the day with the penalty on: the parent's warning, in a box that has to be closed. */
+    private fun warnPenalty() {
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.penalty_title)
+            .setMessage(Penalty.message(this))
+            .setCancelable(false)
+            .setPositiveButton(R.string.penalty_ok, null)
+            .show()
     }
 
     private fun done() {

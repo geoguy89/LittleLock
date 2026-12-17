@@ -12,6 +12,8 @@ import kotlin.math.roundToInt
  */
 object RemoteCommands {
 
+    enum class PenaltyPart { STATUS, ON, OFF, TIERS, MESSAGE, CLEAR }
+
     sealed class Command {
         object Status : Command()
         object Lock : Command()
@@ -37,6 +39,10 @@ object RemoteCommands {
         data class WebFilter(val on: Boolean?) : Command()
         /** Ad blocking (through the web filter); null asks. */
         data class Ads(val on: Boolean?) : Command()
+        /** Show (true) or hide (false) the lock button that opens the parent PIN pad; null asks. */
+        data class ParentButton(val on: Boolean?) : Command()
+        /** The wrong-PIN penalty: [what] says which part; [tiers] in minutes, [message] the parent's words (null: the standard ones). */
+        data class Penalty(val what: PenaltyPart, val tiers: List<Int>? = null, val message: String? = null) : Command()
         data class Block(val app: String) : Command()
         data class Allow(val app: String) : Command()
         object Apps : Command()
@@ -56,7 +62,7 @@ object RemoteCommands {
 
     /** Commands that only ask: safe for every tablet in the channel to answer. */
     fun isQuestion(c: Command): Boolean = c in listOf(Command.Status, Command.Usage, Command.ShowSettings, Command.Help, Command.SummaryNow,
-        Command.VolumeShow, Command.Apps, Command.WebFilter(null), Command.Pin(false), Command.Log, Command.Ads(null))
+        Command.VolumeShow, Command.Apps, Command.WebFilter(null), Command.Pin(false), Command.Log, Command.Ads(null), Command.ParentButton(null), Command.Penalty(PenaltyPart.STATUS))
 
     /** Something to do besides changing the settings. */
     enum class Action { SEND_SUMMARY_NOW }
@@ -78,6 +84,7 @@ object RemoteCommands {
     private const val DAY_HINT = "Try  new day at 6am  (when used time and app use start over; midnight is the usual)"
     private const val VOLUME_HINT = "Try  volume 40  (no louder than 40%)  ·  volume lock  (no louder than it is now)  ·  volume off  ·  mute"
     private const val APP_HINT = "Try  allow youtube  ·  block youtube  ·  allowed"
+    private const val PENALTY_HINT = "Try  penalty on  ·  penalty off  ·  penalty 30 60  (minutes for the 2nd try, then each try after)  ·  penalty message Your words here  ·  penalty message default  ·  penalty clear  ·  penalty"
     private const val PIN_HINT = "Try  pin tries  (wrong PINs today)  ·  pin reset  (turn the PIN pad back on)"
     private val PERCENT = Regex("""^(\d{1,3})\s*(?:%|percent|pct)?$""")
 
@@ -115,6 +122,8 @@ object RemoteCommands {
             "allowed", "blocked" -> Command.Apps
             "pin", "pins" -> pin(rest) ?: Command.Invalid(PIN_HINT)
             "log", "why", "bounced" -> Command.Log
+            "parent" -> parentButton(rest) ?: unknown(word, prefixed)
+            "penalty", "penalties" -> penalty(rest, raw) ?: Command.Invalid(PENALTY_HINT)
             "ads", "ad", "adblock" -> when (rest) {
                 "on", "block", "blocked" -> Command.Ads(true)
                 "off", "allow", "allowed" -> Command.Ads(false)
@@ -135,6 +144,34 @@ object RemoteCommands {
         "reset", "unlock", "clear", "on" -> Command.Pin(true)
         "", "tries", "try", "attempts", "log", "status", "?" -> Command.Pin(false)
         else -> null
+    }
+
+    /** "parent button off" / "parent button on" / "parent button"; null when it isn't about the button. */
+    private fun parentButton(rest: String): Command? {
+        val r = rest.removePrefix("pin").trim()
+        if (r != "button" && !r.startsWith("button ")) return null
+        return when (r.removePrefix("button").trim()) {
+            "on", "show", "shown", "yes" -> Command.ParentButton(true)
+            "off", "hide", "hidden", "no" -> Command.ParentButton(false)
+            "", "status", "?" -> Command.ParentButton(null)
+            else -> Command.Invalid("Try  parent button off  (hide it)  ·  parent button on  ·  parent button")
+        }
+    }
+
+    /** The wrong-PIN penalty. The message keeps the parent's own capitals, so it is taken from [raw]. */
+    private fun penalty(rest: String, raw: String): Command? = when {
+        rest in listOf("", "status", "?") -> Command.Penalty(PenaltyPart.STATUS)
+        rest in listOf("on", "yes") -> Command.Penalty(PenaltyPart.ON)
+        rest in listOf("off", "no") -> Command.Penalty(PenaltyPart.OFF)
+        rest in listOf("clear", "cancel", "forgive", "reset") -> Command.Penalty(PenaltyPart.CLEAR)
+        rest == "message" || rest.startsWith("message ") || rest == "msg" || rest.startsWith("msg ") -> {
+            val i = Regex("(?i)\\b(message|msg)\\b").find(raw)?.range?.last ?: raw.length
+            val text = raw.substring((i + 1).coerceAtMost(raw.length)).trim()
+            if (text.isEmpty()) null
+            else Command.Penalty(PenaltyPart.MESSAGE, message = if (text.lowercase() in listOf("default", "standard", "reset")) null else text.take(400))
+        }
+        else -> rest.split(' ', ',').filter { it.isNotBlank() }.map { minutesIn(it) ?: return null }
+            .takeIf { it.size in 1..3 && it.all { m -> m in 1..TimeLimit.MAX_LIMIT } }?.let { Command.Penalty(PenaltyPart.TIERS, tiers = it) }
     }
 
     private fun filter(rest: String): Command = when (rest) {
@@ -263,6 +300,8 @@ object RemoteCommands {
 **Ads** - ads on (block ads in games and apps) · ads off · ads (is it on?)
 **PIN pad** - pin tries (wrong PINs today) · pin reset (clear a lockout, turn the pad back on)
 **Why did it close?** - log (what was sent back home lately, and from which app)
+**Parent button** - parent button off (hide the lock button; hold the empty corner 10 s to get in) · parent button on
+**Wrong-PIN penalty** - penalty on · penalty off · penalty 30 60 (minutes off tomorrow: the 2nd wrong try, then each one after) · penalty message Your words · penalty message default · penalty clear · penalty
 **Several tablets** - put the tablet's name first: max lock now · all lock now
 **Extend playtime** - extend 30 · extend 1h · extend until 8:30pm
 **Daily limit** - limit 90 · limit 2h · limit off
@@ -275,7 +314,7 @@ object RemoteCommands {
     /** Applies [c] to the screen-time [s] at time [now]; returns the new settings and the answer to send back. */
     fun apply(s: TimeLimit.Settings, c: Command, now: Long, tz: TimeZone = TimeZone.getDefault(), launches: Int = 0, apps: String = "",
               volumeNow: Int = VolumeLock.OFF, tablet: Tablet? = null): Result = when (c) {
-        is Command.WebFilter, is Command.Block, is Command.Allow, Command.Apps, is Command.Pin, Command.Log, is Command.Ads -> Result(s, tablet?.run(c) ?: "🤔 That can't be changed from here.")
+        is Command.WebFilter, is Command.Block, is Command.Allow, Command.Apps, is Command.Pin, Command.Log, is Command.Ads, is Command.ParentButton, is Command.Penalty -> Result(s, tablet?.run(c) ?: "🤔 That can't be changed from here.")
         Command.VolumeShow -> Result(s, volumeText(s, volumeNow))
         Command.VolumeHere ->
             if (volumeNow == VolumeLock.OFF) Result(s, "🤔 I couldn't read the tablet's volume. Send a number instead, like  volume 40.")
@@ -371,15 +410,27 @@ object RemoteCommands {
         return "📊 Used today: ${TimeLimit.durationText(s.usedMs)}.$left Apps opened today: $launches.\n${status(s, now, tz)}" + if (apps.isEmpty()) "" else "\n$apps"
     }
 
+    /** " Next lock: 8:00 PM - bedtime (in 1 h 20 min)." - whatever comes first; "" when nothing will lock it. */
+    fun nextLockText(s: TimeLimit.Settings, now: Long, tz: TimeZone = TimeZone.getDefault()): String {
+        val up = TimeLimit.nextLock(s, now, tz) ?: return ""
+        if (up.at - now > 24 * 60 * 60_000L) return ""
+        val what = when (up.what) {
+            TimeLimit.Coming.BEDTIME -> "bedtime"
+            TimeLimit.Coming.LIMIT -> "the daily limit runs out, if it is used nonstop"
+            TimeLimit.Coming.EXTENSION_END -> "the extension ends"
+        }
+        return " Next lock: ${TimeLimit.clockText(up.at, tz)} - $what (in ${TimeLimit.durationText(up.at - now)})."
+    }
+
     fun status(s: TimeLimit.Settings, now: Long, tz: TimeZone = TimeZone.getDefault()): String {
         val st = TimeLimit.state(s, now, tz)
         return when {
             st.locked && st.why == TimeLimit.Why.FORCED -> "🔒 Locked (you locked it). Used today: ${TimeLimit.durationText(s.usedMs)}. Send  unlock  to open it."
             st.locked && st.why == TimeLimit.Why.BEDTIME -> "🌙 Bedtime lockdown until ${TimeLimit.clockText(st.bedEndsAt, tz)}. Send  extend 30  to open it for a while."
             st.locked -> "🔒 Locked - today's ${TimeLimit.durationText(s.limitMinutes * 60_000L)} limit is used up. Send  extend 30  to open it for a while."
-            st.extendedUntil > now -> "🔓 Open until ${TimeLimit.clockText(st.extendedUntil, tz)} (extended). Used today: ${TimeLimit.durationText(s.usedMs)}."
-            s.limitOn -> "🔓 Open. ${TimeLimit.durationText(st.remainingMs)} left of ${TimeLimit.durationText(s.limitMinutes * 60_000L)} today."
-            else -> "🔓 Open, no daily limit. Used today: ${TimeLimit.durationText(s.usedMs)}."
+            st.extendedUntil > now -> "🔓 Open until ${TimeLimit.clockText(st.extendedUntil, tz)} (extended). Used today: ${TimeLimit.durationText(s.usedMs)}." + nextLockText(s, now, tz)
+            s.limitOn -> "🔓 Open. ${TimeLimit.durationText(st.remainingMs)} left of ${TimeLimit.durationText(s.limitMinutes * 60_000L)} today." + nextLockText(s, now, tz)
+            else -> "🔓 Open, no daily limit. Used today: ${TimeLimit.durationText(s.usedMs)}." + nextLockText(s, now, tz)
         }
     }
 }

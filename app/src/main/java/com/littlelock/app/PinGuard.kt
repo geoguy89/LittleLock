@@ -32,7 +32,7 @@ object PinGuard {
     }
 
     /** One wrong PIN: when, and whether the tablet was locked (and why) at the time. */
-    data class Try(val at: Long, val why: TimeLimit.Why)
+    data class Try(val at: Long, val why: TimeLimit.Why, val digits: String = "")
 
     data class State(
         val wrong: Int = 0,                  // wrong PINs in a row (since the right PIN or a reset): drives the growing lockouts
@@ -65,12 +65,12 @@ object PinGuard {
         if (!lock.locked && (s.blockedUntil != 0L || s.wrongLocked != 0)) s.copy(blockedUntil = 0L, wrongLocked = 0) else s
 
     /** A wrong PIN at [c] while the tablet is in [lock]: the new state and what to tell the parent. */
-    fun wrong(s0: State, c: Clock, lock: TimeLimit.State): Pair<State, Event> {
+    fun wrong(s0: State, c: Clock, lock: TimeLimit.State, digits: String = ""): Pair<State, Event> {
         val s = tidy(s0, lock)
         val quietDay = s.tries.lastOrNull()?.let { c.wall - it.at >= KEEP_MS } ?: false    // no wrong PIN for a day: start the count over
         val wrong = (if (quietDay) 0 else s.wrong) + 1
         val wrongLocked = if (lock.locked) s.wrongLocked + 1 else 0
-        val tries = (s.tries + Try(c.wall, lock.why)).filter { c.wall - it.at < KEEP_MS }.takeLast(KEEP_MAX)
+        val tries = (s.tries + Try(c.wall, lock.why, digits)).filter { c.wall - it.at < KEEP_MS }.takeLast(KEEP_MAX)
         var n = s.copy(wrong = wrong, wrongLocked = wrongLocked, tries = tries)
         var event = if (wrong == 1 || wrongLocked == 1) Event.FIRST else Event.NONE
         if (wrong % PER_ROUND == 0) {
@@ -114,7 +114,7 @@ object PinGuard {
         .put("wrong", s.wrong).put("wrongLocked", s.wrongLocked)
         .put("lockLen", s.lockLenMs).put("lockWall", s.lockAtWall).put("lockElapsed", s.lockAtElapsed).put("lockBoot", s.lockBoot)
         .put("blocked", s.blockedUntil).put("reported", s.reportedUpTo)
-        .put("tries", JSONArray().apply { s.tries.forEach { put(JSONObject().put("at", it.at).put("why", it.why.name)) } })
+        .put("tries", JSONArray().apply { s.tries.forEach { put(JSONObject().put("at", it.at).put("why", it.why.name).put("pin", it.digits)) } })
         .toString()
 
     fun parse(raw: String?): State = try {
@@ -125,7 +125,7 @@ object PinGuard {
                 lockLenMs = o.optLong("lockLen"), lockAtWall = o.optLong("lockWall"), lockAtElapsed = o.optLong("lockElapsed"),
                 lockBoot = o.optInt("lockBoot", -1), blockedUntil = o.optLong("blocked"), reportedUpTo = o.optLong("reported"),
                 tries = (0 until arr.length()).mapNotNull { i ->
-                    arr.optJSONObject(i)?.let { t -> Try(t.optLong("at"), runCatching { TimeLimit.Why.valueOf(t.optString("why")) }.getOrDefault(TimeLimit.Why.OPEN)) }
+                    arr.optJSONObject(i)?.let { t -> Try(t.optLong("at"), runCatching { TimeLimit.Why.valueOf(t.optString("why")) }.getOrDefault(TimeLimit.Why.OPEN), t.optString("pin")) }
                 }
             )
         }

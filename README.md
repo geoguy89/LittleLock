@@ -265,6 +265,13 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.17.0 - next lock, hidden parent button, wrong-PIN penalty
+
+- **When does it lock next?** `status` now says, while the tablet is open, when it locks next and why - bedtime, the daily limit running out, or the end of an extension: "Next lock: 8:00 PM - bedtime (in 1 h 20 min)".
+- **Hide the parent button** (Discord, off by default): `parent button off` takes the lock button away, so the child sees no way into the PIN pad. The parent still gets in on the tablet by holding the empty corner for 10 seconds (it works offline too); holding it 3 seconds still opens visitor Wi-Fi. `parent button on` brings it back.
+- **Wrong-PIN penalty** (Discord, off by default): `penalty on`. The first wrong parent PIN of the day brings up a warning the child has to close; each further wrong try that day takes time off **tomorrow's** daily limit - 30 minutes, then 1 hour for every try after (`penalty 30 60` to change). `penalty message Your own words` sets the warning (`penalty message default` for the standard one), `penalty clear` forgives, `penalty` shows it all.
+- **Every wrong PIN in Discord, with the digits typed**, which pad it was, what the tablet was doing, and any lockout or penalty it brought. `pin tries` lists the digits too.
+
 ## 1.16.4
 
 - **Ads blocked** (with the web filter on - on by default): the tablet now looks names up through AdGuard's free family filter instead of CleanBrowsing's. It blocks the same adult sites and keeps safe search and YouTube's restricted mode, and also blocks the advertising networks games load from, so most in-game ads don't load. Settings > Tablet > "Block ads too", or `ads on` / `ads off` / `ads` in Discord. Tablets with the filter on switch over by themselves within a minute of updating.

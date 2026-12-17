@@ -4,8 +4,8 @@ import android.content.Context
 import java.util.TimeZone
 
 /**
- * Tells the parent in Discord about wrong PINs without a message for every try: the first wrong PIN (of a run, or of a lock), each
- * time the pad locks, when it turns off for the rest of a lock, and a summary of all the tries when the lock ends.
+ * Tells the parent in Discord about wrong PINs: every try, with the digits typed (and the lockout or penalty it brought), and a summary
+ * of all the tries when a lock ends.
  */
 object PinAlert {
 
@@ -19,8 +19,8 @@ object PinAlert {
     /** The words of the alert for [event], or null when this try needs no message of its own. */
     fun text(event: PinGuard.Event, s: PinGuard.State, lock: TimeLimit.State, now: Long, tz: TimeZone = TimeZone.getDefault()): String? = when (event) {
         PinGuard.Event.NONE -> null
-        PinGuard.Event.FIRST -> "A wrong PIN was typed ${during(lock.why)}, at ${TimeLimit.clockText(now, tz)}. " +
-            "I'll only tell you again if the PIN pad locks." + if (lock.locked) " After ${PinGuard.LOCKED_MAX} wrong tries it turns off until the lock ends." else ""
+        PinGuard.Event.FIRST -> if (!lock.locked) null else
+            "(The first one ${during(lock.why)}: after ${PinGuard.LOCKED_MAX} wrong tries the PIN pad turns off until the lock ends.)"
         PinGuard.Event.LOCKOUT -> "${s.wrong} wrong PINs in a row (${during(lock.why)}) - the PIN pad is locked for " +
             "${TimeLimit.durationText(s.lockLenMs)}. Each lockout is longer; send  pin reset  to clear it."
         PinGuard.Event.BLOCKED -> "${s.wrongLocked} wrong PINs ${during(lock.why)} - the PIN pad is off " +
@@ -43,21 +43,40 @@ object PinAlert {
             else -> "🔑 The PIN pad is working."
         }
         if (s.tries.isEmpty()) return "$state No wrong PINs in the last day."
-        val lines = s.tries.takeLast(30).joinToString("\n") { "• ${TimeLimit.clockText(it.at, tz)} - ${during(it.why)}" }
+        val lines = s.tries.takeLast(30).joinToString("\n") { t ->
+            "• ${TimeLimit.clockText(t.at, tz)} - " + (if (t.digits.isEmpty()) "" else "**${t.digits}** - ") + during(t.why)
+        }
         return "$state ${summary(s.tries, tz)} in the last day:\n$lines"
     }
 
-    /** A wrong PIN was typed: count it, and tell the parent if this one matters. */
-    fun wrongPin(context: Context) {
+    /**
+     * A wrong PIN was typed: count it, and tell the parent - every try, with the digits that were typed, which pad it was, what the
+     * tablet was doing, and any lockout or wrong-PIN penalty it brought.
+     */
+    fun wrongPin(context: Context, digits: String = "", strike: Penalty.Strike? = null, pad: String = "the parent PIN pad") {
         val now = System.currentTimeMillis()
         val lock = TimeLimit.state(Preferences.timeSettings(context, now), now)
         var event = PinGuard.Event.NONE
-        val s = PinGuard.update(context) { val (n, e) = PinGuard.wrong(it, PinGuard.Clock.now(context), lock); event = e; n }
-        val body = text(event, s, lock, now) ?: return
+        val s = PinGuard.update(context) { val (n, e) = PinGuard.wrong(it, PinGuard.Clock.now(context), lock, digits); event = e; n }
         val url = Preferences.getWebhookUrl(context)
         if (url.isNullOrEmpty() || !Preferences.isWrongPinNotifEnabled(context)) return
-        val title = if (event == PinGuard.Event.FIRST) "🔑 Wrong PIN" else "🔒 PIN pad locked"
+        val body = tryText(digits, pad, s, lock, now) + (text(event, s, lock, now)?.let { "\n$it" } ?: "") +
+            (strike?.let { "\n" + strikeText(it) } ?: "")
+        val title = if (event == PinGuard.Event.LOCKOUT || event == PinGuard.Event.BLOCKED) "🔒 PIN pad locked" else "🔑 Wrong PIN"
         Thread { DiscordWebhookService.sendNote(url, Preferences.titled(context, title), body) }.start()
+    }
+
+    /** "🔑 **4 8 2 0** was typed on the parent PIN pad at 9:41 PM, during the bedtime lockdown - wrong try 3 today." */
+    fun tryText(digits: String, pad: String, s: PinGuard.State, lock: TimeLimit.State, now: Long, tz: TimeZone = TimeZone.getDefault()): String {
+        val typed = if (digits.isEmpty()) "A wrong PIN" else "**${digits.toCharArray().joinToString(" ")}**"
+        return "$typed was typed on $pad at ${TimeLimit.clockText(now, tz)}, ${during(lock.why)} - wrong try ${s.wrong} in a row."
+    }
+
+    /** What the wrong-PIN penalty did with this try. */
+    fun strikeText(k: Penalty.Strike): String = when {
+        k.warn -> "⚠️ The warning was shown (wrong-PIN penalty is on)."
+        else -> "⏬ ${TimeLimit.durationText(k.minutes * 60_000L)} comes off tomorrow's play time" +
+            " (${TimeLimit.durationText(k.tomorrowTotal * 60_000L)} in all so far). Send  penalty clear  to let it go."
     }
 
     /** The lock just ended (morning, extension, unlock): sum up the wrong PINs typed while it lasted, if there were several. */

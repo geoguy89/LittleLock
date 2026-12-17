@@ -28,33 +28,56 @@ object Visitor {
     }
 
     /**
-     * Holding [button] for [HOLD_MS] opens the Wi-Fi screen (when the parent left visitor Wi-Fi on). Letting go sooner is an
-     * ordinary tap; after the hold the tap is swallowed, so the parent's pad does not open as well.
+     * The lock button's holds. Shown: holding it [HOLD_MS] opens the Wi-Fi screen (when visitor Wi-Fi is on); letting go sooner is an
+     * ordinary tap, and after the hold the tap is swallowed. Hidden by the parent ([Preferences.parentButtonHidden]): a tap does
+     * nothing; letting go after [HOLD_MS] opens the Wi-Fi screen, and holding [PARENT_HOLD_MS] opens [openParent] - the parent's way in
+     * when the button is hidden (and the tablet may be offline, so it can't be brought back from Discord).
      */
     @android.annotation.SuppressLint("ClickableViewAccessibility")
-    fun holdToAddWifi(button: View, activity: Activity) {
+    fun attachHolds(button: View, activity: Activity, openParent: () -> Unit) {
         var opened = false
-        val open = Runnable {
+        var downAt = 0L
+        fun wifi() {
             opened = true
             button.isPressed = false
             button.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
             activity.startActivity(Intent(activity, VisitorWifiActivity::class.java))
         }
+        val wifiNow = Runnable { wifi() }
+        val parentNow = Runnable {
+            opened = true
+            button.isPressed = false
+            button.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            openParent()
+        }
         button.setOnTouchListener { v, e ->
+            val hidden = Preferences.parentButtonHidden(activity)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     opened = false
-                    if (isOn(activity)) v.postDelayed(open, HOLD_MS)
-                    false
+                    downAt = e.eventTime
+                    if (hidden) v.postDelayed(parentNow, PARENT_HOLD_MS)
+                    else if (isOn(activity)) v.postDelayed(wifiNow, HOLD_MS)
+                    hidden                                   // hidden: the button takes no ordinary tap
                 }
-                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.removeCallbacks(open)
-                    opened
+                MotionEvent.ACTION_UP -> {
+                    v.removeCallbacks(wifiNow)
+                    v.removeCallbacks(parentNow)
+                    if (hidden && !opened && isOn(activity) && e.eventTime - downAt >= HOLD_MS) wifi()
+                    opened || hidden
                 }
-                else -> opened
+                MotionEvent.ACTION_CANCEL -> {
+                    v.removeCallbacks(wifiNow)
+                    v.removeCallbacks(parentNow)
+                    opened || hidden
+                }
+                else -> opened || hidden
             }
         }
     }
+
+    /** Holding the hidden button this long opens the parent's PIN pad. */
+    const val PARENT_HOLD_MS = 10_000L
 
     // ------------------------------------------------------------------ Android's own "Save this network?" window
 
