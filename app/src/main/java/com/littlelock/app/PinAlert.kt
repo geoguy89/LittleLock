@@ -61,7 +61,7 @@ object PinAlert {
         val url = Preferences.getWebhookUrl(context)
         if (url.isNullOrEmpty() || !Preferences.isWrongPinNotifEnabled(context)) return
         val body = tryText(digits, pad, s, lock, now) + (text(event, s, lock, now)?.let { "\n$it" } ?: "") +
-            (strike?.let { "\n" + strikeText(it, Penalty.effectText(context, it.tomorrowTotal, now)) } ?: "")
+            (strike?.let { "\n" + strikeText(it, Penalty.effectText(context, it.tomorrowTotal, now, it.today)) } ?: "")
         val title = if (event == PinGuard.Event.LOCKOUT || event == PinGuard.Event.BLOCKED) "🔒 PIN pad locked" else "🔑 Wrong PIN"
         Thread { DiscordWebhookService.sendNote(url, Preferences.titled(context, title), body) }.start()
     }

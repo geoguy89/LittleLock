@@ -180,14 +180,15 @@ class PinLockActivity : AppCompatActivity() {
                     return
                 }
                 // the parent's pad, in kid mode: the wrong-PIN penalty (if the parent turned it on) - a warning first, then time off tomorrow
-                val strike = if (child == null && Preferences.isKidMode(this) && !ParentSession.isUnlocked()) Penalty.strike(this) else null
+                val open = System.currentTimeMillis().let { t -> !TimeLimit.state(Preferences.timeSettings(this, t), t).locked }
+                val strike = if (child == null && Preferences.isKidMode(this) && !ParentSession.isUnlocked()) Penalty.strike(this, open = open) else null
                 PinAlert.wrongPin(this, pin, strike, if (child == null) "the parent PIN pad" else "${child.name.ifEmpty { "a child" }}'s PIN pad")
                 placeKeys()
                 when {
                     strike?.final == true -> finalPenalty(strike)
                     strike?.warn == true -> warnPenalty()
                     strike != null && strike.minutes > 0 ->
-                        showError(getString(R.string.penalty_taken, TimeLimit.durationText(strike.minutes * 60_000L)))
+                        showError(getString(if (strike.today) R.string.penalty_taken_today else R.string.penalty_taken, TimeLimit.durationText(strike.minutes * 60_000L)))
                     else -> showError(blockedText() ?: getString(R.string.pin_error_wrong))
                 }
             }
@@ -219,7 +220,7 @@ class PinLockActivity : AppCompatActivity() {
 
     /** The attempt limit: what it cost, what tomorrow looks like now, and that the pad is off until then - in a box to close. */
     private fun finalPenalty(strike: Penalty.Strike) {
-        val text = Penalty.finalMessage(this, Penalty.tomorrow(this, System.currentTimeMillis(), strike.tomorrowTotal))
+        val text = Penalty.finalMessage(this, Penalty.outlook(this, System.currentTimeMillis(), strike.tomorrowTotal, strike.today))
         showError(getString(R.string.pin_limit_reached))
         android.app.AlertDialog.Builder(this)
             .setTitle(R.string.penalty_final_title)

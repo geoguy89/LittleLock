@@ -21,6 +21,9 @@ object Penalty {
     private const val KEY_LIMIT = "penalty_attempt_limit"
     private const val KEY_FINAL = "penalty_final_message"
     private const val KEY_TARGET = "penalty_target"
+    private const val KEY_TODAY = "penalty_today"
+    private const val KEY_TODAY_USED = "penalty_today_used"            // minutes added to today's used time (daily-limit mode), to give back on  penalty clear
+    private const val KEY_TODAY_USED_DAY = "penalty_today_used_day"
     const val DEFAULT_LIMIT = 4
 
     val DEFAULT_TIERS = listOf(30, 60)
@@ -58,18 +61,26 @@ object Penalty {
         val first = TimeLimit.durationText(tiers.first() * 60_000L)
         val rest = TimeLimit.durationText(tiers.last() * 60_000L)
         return if (tiers.size == 1 || tiers.first() == tiers.last())
-            "That isn't the parent PIN. Please stop: every wrong try from now on takes $first off your play time tomorrow."
-        else "That isn't the parent PIN. Please stop: the next wrong try takes $first off your play time tomorrow, and every try after that takes $rest more."
+            "That isn't the parent PIN. Please stop: every wrong try from now on takes $first off your play time."
+        else "That isn't the parent PIN. Please stop: the next wrong try takes $first off your play time, and every try after that takes $rest more."
     }
 
     /** What the [strike]th wrong try of the day costs, in minutes (the 1st only warns). */
     fun minutesFor(strike: Int, tiers: List<Int>): Int = if (strike <= 1) 0 else tiers[(strike - 2).coerceAtMost(tiers.lastIndex)]
 
-    /** What a wrong parent PIN led to: the warning (the first of the day), or [minutes] off tomorrow (and [tomorrowTotal] so far). */
-    data class Strike(val warn: Boolean, val minutes: Int, val tomorrowTotal: Int, val who: String, val final: Boolean = false)
+    /**
+     * What a wrong parent PIN led to: the warning (the first of the day), or [minutes] off - [today] (the tablet was open) or tomorrow
+     * - and [tomorrowTotal], that day's total so far.
+     */
+    data class Strike(val warn: Boolean, val minutes: Int, val tomorrowTotal: Int, val who: String, val final: Boolean = false,
+                      val today: Boolean = false)
 
-    /** A wrong parent PIN was typed: count it, and take its time off tomorrow. Null when the penalty is off. */
-    fun strike(context: Context, now: Long = System.currentTimeMillis()): Strike? {
+    /**
+     * A wrong parent PIN was typed: count it, and take its time off. Typed while the tablet was [open] (and "today" is on, the default)
+     * it comes off today - bedtime starts that much earlier tonight (at once, if that time has passed), or (daily limit) it is added to
+     * today's used time; otherwise off tomorrow. Null when the penalty is off.
+     */
+    fun strike(context: Context, now: Long = System.currentTimeMillis(), open: Boolean = false): Strike? {
         if (!isOn(context)) return null
         val p = prefs(context)
         val today = Preferences.today(context, now)
@@ -77,17 +88,32 @@ object Penalty {
         p.edit().putString(KEY_DAY, today).putInt(KEY_STRIKES, strikes).apply()
         val who = who(context)
         val minutes = minutesFor(strikes, tiers(context))
-        val tomorrow = Preferences.today(context, now + 24 * 60 * 60_000L)
-        val before = pendingMinutes(context, who, tomorrow)
-        val total = before + minutes
-        if (minutes > 0) p.edit().putString(PENDING + who, "$tomorrow|$total").apply()
+        val nowMode = open && isTodayOn(context)
+        val day = if (nowMode) today else Preferences.today(context, now + 24 * 60 * 60_000L)
+        val total = if (minutes > 0) addPending(context, who, day, minutes, today) else pendingMinutes(context, who, day)
+        if (nowMode && minutes > 0) {
+            // the daily limit, today: it is used up now (bedtime needs nothing more - it is worked out from the pending time)
+            val s = Preferences.timeSettings(context, now)
+            if (usesLimit(context, s.limitOn, s.bedOn)) {
+                Preferences.saveTimeSettings(context, s.copy(usedMs = s.usedMs + minutes * 60_000L), now)
+                val added = (if (p.getString(KEY_TODAY_USED_DAY, "") == today) p.getInt(KEY_TODAY_USED, 0) else 0) + minutes
+                p.edit().putString(KEY_TODAY_USED_DAY, today).putInt(KEY_TODAY_USED, added).apply()
+            }
+        }
         val final = strikes >= attemptLimit(context)
         if (final) {
             // the attempt limit: the PIN pad is off until the new day starts (a parent's  pin reset  turns it back on)
             val until = nextDayStart(context, now)
             PinGuard.update(context) { it.copy(limitUntil = until) }
         }
-        return Strike(strikes == 1, minutes, total, who, final)
+        return Strike(strikes == 1, minutes, total, who, final, nowMode)
+    }
+
+    /** Wrong tries while the tablet is open take their time off today (on by default); off: always tomorrow. */
+    fun isTodayOn(context: Context): Boolean = prefs(context).getBoolean(KEY_TODAY, true)
+
+    fun setTodayOn(context: Context, on: Boolean) {
+        prefs(context).edit().putBoolean(KEY_TODAY, on).apply()
     }
 
     /** What the penalty comes off: tomorrow's bedtime (the default - the tablet locks down that much earlier) or the daily limit. */
@@ -127,7 +153,18 @@ object Penalty {
 
     /** What tomorrow looks like after [totalMinutes] off: the play time left (null: no daily limit), when the tablet wakes, when it would shut off. */
     data class Tomorrow(val penaltyMin: Int, val leftMin: Int?, val limitMin: Int?, val startAt: Long, val endAt: Long?,
-                        val bedAt: Long? = null, val lockAt: Long? = null)
+                        val bedAt: Long? = null, val lockAt: Long? = null, val today: Boolean = false)
+
+    /** Like [tomorrow], for the day the penalty lands on: [today] - tonight's bedtime, or what is left of today's limit - or tomorrow. */
+    fun outlook(context: Context, now: Long, totalMinutes: Int, today: Boolean): Tomorrow {
+        if (!today) return tomorrow(context, now, totalMinutes)
+        val s = Preferences.timeSettings(context, now).copy(bedEarlyMin = 0)
+        val byLimit = usesLimit(context, s.limitOn, s.bedOn)
+        val left = if (byLimit) ((s.limitMinutes * 60_000L - s.usedMs) / 60_000L).toInt().coerceAtLeast(0) else null   // already used up
+        val bed = if (usesBedtime(context, s.limitOn, s.bedOn)) TimeLimit.nextBedStart(s, now).takeIf { it > 0 } else null
+        val lock = bed?.let { maxOf(now, it - totalMinutes * 60_000L) }
+        return Tomorrow(totalMinutes, left, if (byLimit) s.limitMinutes else null, now, left?.let { now + it * 60_000L }, bed, lock, today = true)
+    }
 
     fun tomorrow(context: Context, now: Long, totalMinutes: Int): Tomorrow {
         val s = Preferences.timeSettings(context, now).copy(bedEarlyMin = 0)
@@ -159,6 +196,12 @@ object Penalty {
     fun defaultFinal(t: Tomorrow, tz: java.util.TimeZone = java.util.TimeZone.getDefault()): String {
         val penalty = TimeLimit.durationText(t.penaltyMin * 60_000L)
         val tomorrow = when {
+            t.today && t.leftMin == null && t.lockAt != null && t.lockAt <= System.currentTimeMillis() + 60_000L ->
+                " The tablet locks down right now."
+            t.today && t.leftMin == null && t.lockAt != null && t.bedAt != null ->
+                " Today the tablet locks down at ${TimeLimit.clockText(t.lockAt, tz)} instead of ${TimeLimit.clockText(t.bedAt, tz)}."
+            t.today && t.leftMin != null ->
+                if (t.leftMin <= 0) " You have no play time left today." else " You only have ${TimeLimit.durationText(t.leftMin * 60_000L)} of play time left today: the tablet shuts off at ${TimeLimit.clockText(t.endAt!!, tz)}."
             t.leftMin == null && t.lockAt != null && t.bedAt != null ->
                 " Tomorrow the tablet locks down at ${TimeLimit.clockText(t.lockAt, tz)} instead of ${TimeLimit.clockText(t.bedAt, tz)}."
             t.leftMin == null -> ""
@@ -180,18 +223,40 @@ object Penalty {
     fun who(context: Context): String = if (Profiles.limitsPerChild(context)) Profiles.timeTarget(context).id else TABLET
 
     /** Minutes taken off [day] for [who] (0 when none). */
-    fun pendingMinutes(context: Context, who: String, day: String): Int {
-        val raw = prefs(context).getString(PENDING + who, null) ?: return 0
-        val (d, m) = raw.split('|').let { (it.getOrNull(0) ?: "") to (it.getOrNull(1)?.toIntOrNull() ?: 0) }
-        return if (d == day) m else 0
+    fun pendingMinutes(context: Context, who: String, day: String): Int = pendingMap(context, who)[day] ?: 0
+
+    /** Every day [who] has time taken off: "20261218|30;20261219|90" (the older one-day form "day|minutes" reads too). */
+    private fun pendingMap(context: Context, who: String): Map<String, Int> =
+        parsePending(prefs(context).getString(PENDING + who, null))
+
+    fun parsePending(raw: String?): Map<String, Int> = (raw ?: "").split(';').mapNotNull { e ->
+        val parts = e.split('|')
+        val d = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        val m = parts.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+        d to m
+    }.toMap()
+
+    /** Adds [minutes] off [day] for [who] (days before [today] are dropped); returns that day's total. */
+    private fun addPending(context: Context, who: String, day: String, minutes: Int, today: String): Int {
+        val map = pendingMap(context, who).filterKeys { it >= today }.toMutableMap()
+        map[day] = (map[day] ?: 0) + minutes
+        prefs(context).edit().putString(PENDING + who, map.entries.joinToString(";") { "${it.key}|${it.value}" }).apply()
+        return map[day] ?: 0
     }
 
     /** The used time a new day starts with: today's penalty, if any (never more than the whole day). */
     fun startingUsedMs(context: Context, who: String, day: String): Long = pendingMinutes(context, who, day) * 60_000L
 
     /** Forget every penalty still to come, and today's count. */
-    fun clear(context: Context) {
-        val e = prefs(context).edit().remove(KEY_STRIKES)
+    fun clear(context: Context, now: Long = System.currentTimeMillis()) {
+        // give back time already added to today's used time (daily-limit mode)
+        val p = prefs(context)
+        val added = if (p.getString(KEY_TODAY_USED_DAY, "") == Preferences.today(context, now)) p.getInt(KEY_TODAY_USED, 0) else 0
+        if (added > 0) {
+            val s = Preferences.timeSettings(context, now)
+            Preferences.saveTimeSettings(context, s.copy(usedMs = (s.usedMs - added * 60_000L).coerceAtLeast(0L)), now)
+        }
+        val e = p.edit().remove(KEY_STRIKES).remove(KEY_TODAY_USED).remove(KEY_TODAY_USED_DAY)
         prefs(context).all.keys.filter { it.startsWith(PENDING) }.forEach { e.remove(it) }
         e.apply()
     }
@@ -203,22 +268,29 @@ object Penalty {
         val tomorrow = Preferences.today(context, now + 24 * 60 * 60_000L)
         val due = pendingMinutes(context, who(context), tomorrow)
         val steps = stepsText(t)
-        val from = if (target(context) == Target.BEDTIME) "off tomorrow's bedtime" else "off tomorrow's daily limit"
-        return "on ($from) - $steps; after ${attemptLimit(context)} wrong tries a day the PIN pad turns off until tomorrow" +
-            if (due > 0) ". So far: ${effectText(context, due, now)}" else ""
+        val from = if (target(context) == Target.BEDTIME) "off bedtime" else "off the daily limit"
+        val whenText = if (isTodayOn(context)) "today if the tablet is open, tomorrow if it is locked" else "always tomorrow"
+        val dueToday = pendingMinutes(context, who(context), Preferences.today(context, now))
+        return "on ($from, $whenText) - $steps; after ${attemptLimit(context)} wrong tries a day the PIN pad turns off until tomorrow" +
+            (if (dueToday > 0) ". Today: ${effectText(context, dueToday, now, today = true)}" else "") +
+            (if (due > 0) ". Tomorrow: ${effectText(context, due, now)}" else "")
     }
 
     /**
      * What [totalMinutes] off does tomorrow, in words for the parent: time off the daily limit, or (no limit) bedtime starting early -
      * or nothing at all when there is neither.
      */
-    fun effectText(context: Context, totalMinutes: Int, now: Long = System.currentTimeMillis()): String {
+    fun effectText(context: Context, totalMinutes: Int, now: Long = System.currentTimeMillis(), today: Boolean = false): String {
         val d = TimeLimit.durationText(totalMinutes * 60_000L)
-        val t = tomorrow(context, now, totalMinutes)
+        val t = outlook(context, now, totalMinutes, today)
+        val day = if (today) "today" else "tomorrow"
         return when {
+            today && t.limitMin != null -> "$d comes off today's play time (" +
+                (if ((t.leftMin ?: 0) <= 0) "none left - it locks now" else "${TimeLimit.durationText((t.leftMin ?: 0) * 60_000L)} left, it shuts off at ${TimeLimit.clockText(t.endAt!!)}") + ")"
             t.limitMin != null -> "$d comes off tomorrow's play time" + (t.endAt?.let { " (if it's used from ${TimeLimit.clockText(t.startAt)}, it shuts off at ${TimeLimit.clockText(it)})" } ?: "")
-            t.lockAt != null -> "tomorrow's bedtime starts $d early: it locks down at ${TimeLimit.clockText(t.lockAt)} instead of ${TimeLimit.clockText(t.bedAt!!)}"
-            else -> "$d - but with no daily limit and no bedtime it changes nothing (set one: limit 2h)"
+            today && t.lockAt != null && t.lockAt <= now + 60_000L -> "tonight's bedtime starts $d early - so it locks down right now"
+            t.lockAt != null -> "${if (today) "tonight" else "tomorrow"}'s bedtime starts $d early: it locks down at ${TimeLimit.clockText(t.lockAt)} instead of ${TimeLimit.clockText(t.bedAt!!)}"
+            else -> "$d off $day - but with no daily limit and no bedtime it changes nothing (set one: bedtime 8pm to 7am)"
         }
     }
 

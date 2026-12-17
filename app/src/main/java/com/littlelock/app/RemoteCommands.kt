@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  */
 object RemoteCommands {
 
-    enum class PenaltyPart { STATUS, ON, OFF, TIERS, MESSAGE, CLEAR, LIMIT, FINAL, FROM_BEDTIME, FROM_LIMIT }
+    enum class PenaltyPart { STATUS, ON, OFF, TIERS, MESSAGE, CLEAR, LIMIT, FINAL, FROM_BEDTIME, FROM_LIMIT, TODAY_ON, TODAY_OFF }
 
     sealed class Command {
         object Status : Command()
@@ -170,6 +170,8 @@ object RemoteCommands {
         rest in listOf("on", "yes") -> Command.Penalty(PenaltyPart.ON)
         rest in listOf("off", "no") -> Command.Penalty(PenaltyPart.OFF)
         rest in listOf("clear", "cancel", "forgive", "reset") -> Command.Penalty(PenaltyPart.CLEAR)
+        rest in listOf("today on", "now on", "today yes") -> Command.Penalty(PenaltyPart.TODAY_ON)
+        rest in listOf("today off", "now off", "today no", "tomorrow only", "only tomorrow") -> Command.Penalty(PenaltyPart.TODAY_OFF)
         rest in listOf("from bedtime", "off bedtime", "bedtime", "from bed", "bed") -> Command.Penalty(PenaltyPart.FROM_BEDTIME)
         rest in listOf("from limit", "off limit", "from daily limit", "daily limit", "from daily", "daily", "from time", "play time") -> Command.Penalty(PenaltyPart.FROM_LIMIT)
         rest.startsWith("limit") || rest.startsWith("tries") || rest.startsWith("attempts") ->
@@ -318,7 +320,7 @@ object RemoteCommands {
 **Why did it close?** - log (what was sent back home lately, and from which app)
 **Message** - say Dinner's ready! (shows over whatever is on the screen until OK is tapped; you hear when it was seen)
 **Parent button** - parent button off (hide the lock button; hold the empty corner 10 s to get in) · parent button on
-**Wrong-PIN penalty** - penalty on · penalty off · penalty from bedtime (default: tomorrow's bedtime starts earlier) · penalty from limit (off the daily limit instead) · penalty 30 60 (minutes off tomorrow: the 2nd wrong try, then each one after) · penalty message Your words · penalty message default · penalty clear · penalty · penalty limit 4 (tries before the final message; the pad is then off until tomorrow) · penalty final Your words ({penalty} {left} {start} {end} filled in) · penalty final default
+**Wrong-PIN penalty** - penalty on · penalty off · penalty from bedtime (default: tomorrow's bedtime starts earlier) · penalty from limit (off the daily limit instead) · penalty today on (default: tries while the tablet is open cost today) · penalty today off (always tomorrow) · penalty 30 60 (minutes off tomorrow: the 2nd wrong try, then each one after) · penalty message Your words · penalty message default · penalty clear · penalty · penalty limit 4 (tries before the final message; the pad is then off until tomorrow) · penalty final Your words ({penalty} {left} {start} {end} filled in) · penalty final default
 **Several tablets** - put the tablet's name first: max lock now · all lock now
 **Extend playtime** - extend 30 · extend 1h · extend until 8:30pm
 **Daily limit** - limit 90 · limit 2h · limit off

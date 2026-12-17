@@ -106,6 +106,8 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
             Penalty.setMessage(context, c.message)
             "⏬ The warning now says: \"${Penalty.message(context)}\""
         }
+        RemoteCommands.PenaltyPart.TODAY_ON -> { Penalty.setTodayOn(context, true); "⏬ Wrong tries while the tablet is open now cost **today** (tonight's bedtime moves earlier - at once if that time has passed); tries while it's locked still cost tomorrow." }
+        RemoteCommands.PenaltyPart.TODAY_OFF -> { Penalty.setTodayOn(context, false); "⏬ Every wrong try costs **tomorrow**, even while the tablet is open." }
         RemoteCommands.PenaltyPart.FROM_BEDTIME -> { Penalty.setTarget(context, Penalty.Target.BEDTIME); "⏬ The penalty now comes off tomorrow's **bedtime** - the tablet locks down that much earlier." + targetNote() }
         RemoteCommands.PenaltyPart.FROM_LIMIT -> { Penalty.setTarget(context, Penalty.Target.LIMIT); "⏬ The penalty now comes off tomorrow's **daily limit** (counted as time already used)." + targetNote() }
         RemoteCommands.PenaltyPart.LIMIT -> {

@@ -92,6 +92,7 @@
     <string name="penalty_save">Save the penalty settings</string>
     <string name="penalty_clear">Forgive: nothing comes off tomorrow</string>
     <string name="penalty_status">Now: %1$s.\nThe warning reads: \"%2$s\"</string>
+    <string name="penalty_today_switch">Wrong tries while the tablet is still open cost today (tonight\'s bedtime moves earlier - at once if that time has passed). Off: always tomorrow.</string>
     <string name="penalty_target_title">Take the penalty off:</string>
     <string name="penalty_target_bedtime">Tomorrow\'s bedtime - the tablet locks down that much earlier (default)</string>
     <string name="penalty_target_limit">Tomorrow\'s daily limit - counted as time already used</string>
@@ -102,6 +103,7 @@
     <string name="penalty_final_title">🚫 Attempt limit reached</string>
     <string name="pin_limit_reached">Attempt limit reached. The PIN pad is off until tomorrow.</string>
     <string name="penalty_taken">Wrong PIN. %1$s comes off your play time tomorrow.</string>
+    <string name="penalty_taken_today">Wrong PIN. %1$s comes off your play time today.</string>
     <string name="settings_block_ads">Block ads too - most ads in games and apps won\'t load (AdGuard\'s family filter instead of CleanBrowsing\'s)</string>
     <string name="settings_lock_warning">Warn before locking: a little clock counts down the last 10 minutes before bedtime or the end of the time, with a reminder at 5 and 1 minute, and the screen dims gently in the last minute</string>
     <string name="nav_brightness">Screen brightness</string>

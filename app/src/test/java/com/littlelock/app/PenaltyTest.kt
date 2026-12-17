@@ -135,6 +135,40 @@ class PenaltyTest {
     }
 
     @Test
+    fun while_open_it_costs_today_bedtime_moves_earlier_tonight() {
+        Penalty.setOn(ctx, true)
+        Preferences.saveTimeSettings(ctx, TimeLimit.Settings(limitOn = false, bedOn = true, bedStartMin = 20 * 60, bedEndMin = 7 * 60))
+        val now = System.currentTimeMillis()
+        Penalty.strike(ctx, now, open = true)                                        // warning
+        val k = Penalty.strike(ctx, now, open = true)!!                              // 30 min
+        assertTrue(k.today)
+        assertEquals(30, Preferences.timeSettings(ctx, now).bedEarlyMin)             // tonight, not tomorrow
+        assertEquals(0, Preferences.timeSettings(ctx, now + day).bedEarlyMin)
+        val locked = Penalty.strike(ctx, now, open = false)!!                         // typed while locked: tomorrow
+        assertFalse(locked.today)
+        assertEquals(60, Preferences.timeSettings(ctx, now + day).bedEarlyMin)
+        Penalty.setTodayOn(ctx, false)
+        assertFalse(Penalty.strike(ctx, now, open = true)!!.today)                    // switched off: always tomorrow
+    }
+
+    @Test
+    fun while_open_with_the_daily_limit_it_is_used_up_now_and_given_back_on_clear() {
+        Penalty.setOn(ctx, true)
+        Penalty.setTarget(ctx, Penalty.Target.LIMIT)
+        val now = System.currentTimeMillis()
+        Preferences.saveTimeSettings(ctx, TimeLimit.Settings(limitOn = true, limitMinutes = 120, bedOn = false), now)
+        Penalty.strike(ctx, now, open = true)
+        Penalty.strike(ctx, now, open = true)                                         // 30 min off today
+        assertEquals(30 * 60_000L, Preferences.timeSettings(ctx, now).usedMs)
+        val o = Penalty.outlook(ctx, now, 30, today = true)
+        assertEquals(90, o.leftMin)
+        Penalty.clear(ctx, now)
+        assertEquals(0L, Preferences.timeSettings(ctx, now).usedMs)                   // forgiven: the time comes back
+        assertEquals(mapOf("20261218" to 30), Penalty.parsePending("20261218|30"))   // the older one-day form still reads
+        assertEquals(mapOf("a" to 1, "b" to 2), Penalty.parsePending("a|1;b|2"))
+    }
+
+    @Test
     fun tiers_and_the_standard_message() {
         assertEquals(listOf(15, 45), Penalty.parseTiers("15,45"))
         assertNull(Penalty.parseTiers("0"))
