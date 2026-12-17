@@ -47,6 +47,38 @@ class PenaltyTest {
     }
 
     @Test
+    fun after_four_tries_the_final_message_and_the_pad_is_off_until_tomorrow() {
+        Penalty.setOn(ctx, true)
+        Preferences.saveTimeSettings(ctx, TimeLimit.Settings(limitOn = true, limitMinutes = 240, bedOn = true, bedStartMin = 20 * 60, bedEndMin = 7 * 60))
+        val now = System.currentTimeMillis()
+        val strikes = (1..4).map { Penalty.strike(ctx, now)!! }
+        assertEquals(listOf(false, false, false, true), strikes.map { it.final })
+        assertEquals(150, strikes.last().tomorrowTotal)                    // 30 + 1 h + 1 h = 2 h 30 min
+        assertTrue(PinGuard.load(ctx).limitUntil > now)                     // the pad is off...
+        val open = TimeLimit.State(false, TimeLimit.Why.OPEN, 0L, 0L)
+        assertTrue(PinGuard.isBlocked(PinGuard.load(ctx), now, open))     // ...even in the daytime
+        assertTrue(PinGuard.load(ctx).limitUntil <= now + day)             // ...until the new day
+        Preferences.resetFailedPins(ctx)                                    // the parent's PIN or  pin reset
+        assertFalse(PinGuard.isBlocked(PinGuard.load(ctx), now, open))
+    }
+
+    @Test
+    fun the_final_message_says_what_tomorrow_looks_like() {
+        val utc = java.util.TimeZone.getTimeZone("UTC")
+        val seven = 7 * 60 * 60_000L
+        val t = Penalty.Tomorrow(penaltyMin = 150, leftMin = 90, limitMin = 240, startAt = seven, endAt = seven + 90 * 60_000L)
+        val m = Penalty.defaultFinal(t, utc)
+        assertTrue(m, m.contains("penalized 2 h 30 min") && m.contains("only have 1 h 30 min of play time instead of 4 h"))
+        assertTrue(m, m.contains("start playing at 7:00 AM, the tablet shuts off at 8:30 AM"))
+        assertTrue(m, m.contains("only person to blame is you") && m.contains("parent has been told"))
+        Penalty.setFinalMessage(ctx, "No more! {penalty} gone, {left} left, off at {end}.")
+        assertEquals("No more! 2 h 30 min gone, 1 h 30 min left, off at 8:30 AM.", Penalty.finalMessage(ctx, t, utc))
+        assertEquals(RemoteCommands.Command.Penalty(RemoteCommands.PenaltyPart.LIMIT, limit = 4), RemoteCommands.parse("penalty limit 4"))
+        assertEquals(RemoteCommands.Command.Penalty(RemoteCommands.PenaltyPart.FINAL, message = "Done for today, {left} left!"),
+            RemoteCommands.parse("penalty final Done for today, {left} left!"))
+    }
+
+    @Test
     fun tiers_and_the_standard_message() {
         assertEquals(listOf(15, 45), Penalty.parseTiers("15,45"))
         assertNull(Penalty.parseTiers("0"))

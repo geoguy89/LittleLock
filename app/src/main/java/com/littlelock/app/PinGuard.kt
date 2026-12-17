@@ -18,7 +18,7 @@ import org.json.JSONObject
 object PinGuard {
 
     const val PER_ROUND = 5
-    const val LOCKED_MAX = 3
+    const val LOCKED_MAX = 4
     val LOCKOUTS = longArrayOf(60_000L, 5 * 60_000L, 15 * 60_000L, 60 * 60_000L)
     private const val KEEP_MS = 24 * 60 * 60_000L
     private const val KEEP_MAX = 200
@@ -42,6 +42,7 @@ object PinGuard {
         val lockAtElapsed: Long = 0L,
         val lockBoot: Int = -1,
         val blockedUntil: Long = 0L,         // the pad is off until this wall time while the tablet stays locked (MAX = until the lock ends)
+        val limitUntil: Long = 0L,           // the wrong-PIN penalty's attempt limit was reached: the pad is off until this wall time (the new day)
         val tries: List<Try> = emptyList(),
         val reportedUpTo: Long = 0L          // tries up to this time are already in a summary
     )
@@ -58,7 +59,7 @@ object PinGuard {
     }
 
     /** True when the pad is off because of wrong PINs during the lock [lock] that is in force now. */
-    fun isBlocked(s: State, now: Long, lock: TimeLimit.State): Boolean = lock.locked && s.blockedUntil > now
+    fun isBlocked(s: State, now: Long, lock: TimeLimit.State): Boolean = (lock.locked && s.blockedUntil > now) || s.limitUntil > now
 
     /** When the tablet is open again, the "pad off" from the last lock goes. */
     fun tidy(s: State, lock: TimeLimit.State): State =
@@ -88,7 +89,7 @@ object PinGuard {
     fun lockoutFor(wrong: Int): Long = LOCKOUTS[(wrong / PER_ROUND - 1).coerceIn(0, LOCKOUTS.lastIndex)]
 
     /** The right PIN, or  pin reset: every count and lock is cleared (the list of tries stays for the summary). */
-    fun clear(s: State): State = s.copy(wrong = 0, wrongLocked = 0, lockLenMs = 0L, blockedUntil = 0L)
+    fun clear(s: State): State = s.copy(wrong = 0, wrongLocked = 0, lockLenMs = 0L, blockedUntil = 0L, limitUntil = 0L)
 
     /** The wrong tries not yet in a summary, or null when there are fewer than [min]. */
     fun unreported(s: State, min: Int = 2): List<Try>? = s.tries.filter { it.at > s.reportedUpTo }.takeIf { it.size >= min }
@@ -113,7 +114,7 @@ object PinGuard {
     fun toJson(s: State): String = JSONObject()
         .put("wrong", s.wrong).put("wrongLocked", s.wrongLocked)
         .put("lockLen", s.lockLenMs).put("lockWall", s.lockAtWall).put("lockElapsed", s.lockAtElapsed).put("lockBoot", s.lockBoot)
-        .put("blocked", s.blockedUntil).put("reported", s.reportedUpTo)
+        .put("blocked", s.blockedUntil).put("limit", s.limitUntil).put("reported", s.reportedUpTo)
         .put("tries", JSONArray().apply { s.tries.forEach { put(JSONObject().put("at", it.at).put("why", it.why.name).put("pin", it.digits)) } })
         .toString()
 
@@ -123,7 +124,7 @@ object PinGuard {
             State(
                 wrong = o.optInt("wrong"), wrongLocked = o.optInt("wrongLocked"),
                 lockLenMs = o.optLong("lockLen"), lockAtWall = o.optLong("lockWall"), lockAtElapsed = o.optLong("lockElapsed"),
-                lockBoot = o.optInt("lockBoot", -1), blockedUntil = o.optLong("blocked"), reportedUpTo = o.optLong("reported"),
+                lockBoot = o.optInt("lockBoot", -1), blockedUntil = o.optLong("blocked"), limitUntil = o.optLong("limit"), reportedUpTo = o.optLong("reported"),
                 tries = (0 until arr.length()).mapNotNull { i ->
                     arr.optJSONObject(i)?.let { t -> Try(t.optLong("at"), runCatching { TimeLimit.Why.valueOf(t.optString("why")) }.getOrDefault(TimeLimit.Why.OPEN), t.optString("pin")) }
                 }

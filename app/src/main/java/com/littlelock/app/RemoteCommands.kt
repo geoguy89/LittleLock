@@ -12,7 +12,7 @@ import kotlin.math.roundToInt
  */
 object RemoteCommands {
 
-    enum class PenaltyPart { STATUS, ON, OFF, TIERS, MESSAGE, CLEAR }
+    enum class PenaltyPart { STATUS, ON, OFF, TIERS, MESSAGE, CLEAR, LIMIT, FINAL }
 
     sealed class Command {
         object Status : Command()
@@ -42,7 +42,7 @@ object RemoteCommands {
         /** Show (true) or hide (false) the lock button that opens the parent PIN pad; null asks. */
         data class ParentButton(val on: Boolean?) : Command()
         /** The wrong-PIN penalty: [what] says which part; [tiers] in minutes, [message] the parent's words (null: the standard ones). */
-        data class Penalty(val what: PenaltyPart, val tiers: List<Int>? = null, val message: String? = null) : Command()
+        data class Penalty(val what: PenaltyPart, val tiers: List<Int>? = null, val message: String? = null, val limit: Int? = null) : Command()
         data class Block(val app: String) : Command()
         data class Allow(val app: String) : Command()
         object Apps : Command()
@@ -84,7 +84,7 @@ object RemoteCommands {
     private const val DAY_HINT = "Try  new day at 6am  (when used time and app use start over; midnight is the usual)"
     private const val VOLUME_HINT = "Try  volume 40  (no louder than 40%)  ·  volume lock  (no louder than it is now)  ·  volume off  ·  mute"
     private const val APP_HINT = "Try  allow youtube  ·  block youtube  ·  allowed"
-    private const val PENALTY_HINT = "Try  penalty on  ·  penalty off  ·  penalty 30 60  (minutes for the 2nd try, then each try after)  ·  penalty message Your words here  ·  penalty message default  ·  penalty clear  ·  penalty"
+    private const val PENALTY_HINT = "Try  penalty on  ·  penalty off  ·  penalty 30 60  (minutes for the 2nd try, then each try after)  ·  penalty message Your words here  ·  penalty message default  ·  penalty limit 4  ·  penalty final Your words ({penalty} {left} {start} {end})  ·  penalty clear  ·  penalty"
     private const val PIN_HINT = "Try  pin tries  (wrong PINs today)  ·  pin reset  (turn the PIN pad back on)"
     private val PERCENT = Regex("""^(\d{1,3})\s*(?:%|percent|pct)?$""")
 
@@ -164,6 +164,14 @@ object RemoteCommands {
         rest in listOf("on", "yes") -> Command.Penalty(PenaltyPart.ON)
         rest in listOf("off", "no") -> Command.Penalty(PenaltyPart.OFF)
         rest in listOf("clear", "cancel", "forgive", "reset") -> Command.Penalty(PenaltyPart.CLEAR)
+        rest.startsWith("limit") || rest.startsWith("tries") || rest.startsWith("attempts") ->
+            rest.substringAfter(' ', "").trim().toIntOrNull()?.takeIf { it in 2..10 }?.let { Command.Penalty(PenaltyPart.LIMIT, limit = it) }
+        rest == "final" || rest.startsWith("final ") -> {
+            val i = Regex("(?i)\\bfinal\\b").find(raw)?.range?.last ?: raw.length
+            val text = raw.substring((i + 1).coerceAtMost(raw.length)).trim()
+            if (text.isEmpty()) null
+            else Command.Penalty(PenaltyPart.FINAL, message = if (text.lowercase() in listOf("default", "standard", "reset")) null else text.take(600))
+        }
         rest == "message" || rest.startsWith("message ") || rest == "msg" || rest.startsWith("msg ") -> {
             val i = Regex("(?i)\\b(message|msg)\\b").find(raw)?.range?.last ?: raw.length
             val text = raw.substring((i + 1).coerceAtMost(raw.length)).trim()
@@ -301,7 +309,7 @@ object RemoteCommands {
 **PIN pad** - pin tries (wrong PINs today) · pin reset (clear a lockout, turn the pad back on)
 **Why did it close?** - log (what was sent back home lately, and from which app)
 **Parent button** - parent button off (hide the lock button; hold the empty corner 10 s to get in) · parent button on
-**Wrong-PIN penalty** - penalty on · penalty off · penalty 30 60 (minutes off tomorrow: the 2nd wrong try, then each one after) · penalty message Your words · penalty message default · penalty clear · penalty
+**Wrong-PIN penalty** - penalty on · penalty off · penalty 30 60 (minutes off tomorrow: the 2nd wrong try, then each one after) · penalty message Your words · penalty message default · penalty clear · penalty · penalty limit 4 (tries before the final message; the pad is then off until tomorrow) · penalty final Your words ({penalty} {left} {start} {end} filled in) · penalty final default
 **Several tablets** - put the tablet's name first: max lock now · all lock now
 **Extend playtime** - extend 30 · extend 1h · extend until 8:30pm
 **Daily limit** - limit 90 · limit 2h · limit off

@@ -80,6 +80,8 @@
     <string name="nav_home">Home</string>
     <string name="penalty_title">⚠️ Stop</string>
     <string name="penalty_ok">OK, I understand</string>
+    <string name="penalty_final_title">🚫 Attempt limit reached</string>
+    <string name="pin_limit_reached">Attempt limit reached. The PIN pad is off until tomorrow.</string>
     <string name="penalty_taken">Wrong PIN. %1$s comes off your play time tomorrow.</string>
     <string name="settings_block_ads">Block ads too - most ads in games and apps won\'t load (AdGuard\'s family filter instead of CleanBrowsing\'s)</string>
     <string name="settings_lock_warning">Warn before locking: a little clock counts down the last 10 minutes before bedtime or the end of the time, with a reminder at 5 and 1 minute, and the screen dims gently in the last minute</string>

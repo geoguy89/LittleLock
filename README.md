@@ -265,6 +265,11 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.17.1 - attempt limit
+
+- **Four tries, then a final message**: during a lock the PIN pad now allows 4 wrong tries (was 3). With the wrong-PIN penalty on, the 4th wrong parent PIN of the day brings up a final message - "Attempt limit reached. You've been penalized 2 h 30 min: tomorrow you'll only have 1 h 30 min of play time instead of 4 h; if you start playing at 7:00 AM, the tablet shuts off at 8:30 AM. The only person to blame is you - and your parent has been told." - and the PIN pad is off until the new day (`pin reset` turns it back on). The parent gets the total in Discord.
+- Discord: `penalty limit 4` (2 to 10 tries), `penalty final Your words` with {penalty} {left} {start} {end} filled in, `penalty final default`. `penalty` shows the final message as it would read.
+
 ## 1.17.0 - next lock, hidden parent button, wrong-PIN penalty
 
 - **When does it lock next?** `status` now says, while the tablet is open, when it locks next and why - bedtime, the daily limit running out, or the end of an extension: "Next lock: 8:00 PM - bedtime (in 1 h 20 min)".

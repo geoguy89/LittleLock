@@ -44,8 +44,8 @@ class PinGuardTest {
     }
 
     @Test
-    fun three_wrong_pins_at_bedtime_turn_the_pad_off_until_morning() {
-        val (s, events) = wrongs(3, bed)
+    fun four_wrong_pins_at_bedtime_turn_the_pad_off_until_morning() {
+        val (s, events) = wrongs(PinGuard.LOCKED_MAX, bed)
         assertEquals(PinGuard.Event.BLOCKED, events.last())
         assertEquals(bedEnds, s.blockedUntil)
         assertTrue(PinGuard.isBlocked(s, t0 + 3_600_000L, bed))
@@ -55,7 +55,7 @@ class PinGuardTest {
 
     @Test
     fun locked_from_afar_the_pad_stays_off_until_the_tablet_is_unlocked() {
-        val (s, _) = wrongs(3, forced)
+        val (s, _) = wrongs(PinGuard.LOCKED_MAX, forced)
         assertEquals(Long.MAX_VALUE, s.blockedUntil)
         assertTrue(PinGuard.isBlocked(s, t0 + 86_400_000L, forced))
         assertFalse(PinGuard.isBlocked(s, t0, open))

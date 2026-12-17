@@ -55,8 +55,16 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         else "🙈 Parent button hidden - there's no lock button for the child to try. You can still get in on the tablet: hold the empty top-right corner (or the bottom-right one on the bedtime page) for 10 seconds. Holding it 3 seconds still opens visitor Wi-Fi."
     }
 
+    /** The final message as the child would see it today, if they used every try. */
+    private fun finalPreview(): String {
+        val tiers = Penalty.tiers(context)
+        val total = (1..Penalty.attemptLimit(context)).sumOf { Penalty.minutesFor(it, tiers) }
+        return Penalty.finalMessage(context, Penalty.tomorrow(context, System.currentTimeMillis(), total))
+    }
+
     private fun penalty(c: RemoteCommands.Command.Penalty): String = when (c.what) {
         RemoteCommands.PenaltyPart.STATUS -> "⏬ Wrong-PIN penalty: ${Penalty.statusText(context)}.\nThe warning says: \"${Penalty.message(context)}\"" +
+            "\nThe final message (after ${Penalty.attemptLimit(context)} tries) would say: \"${finalPreview()}\"" +
             if (Penalty.isOn(context)) "" else "\nSend  penalty on  to start it."
         RemoteCommands.PenaltyPart.ON -> {
             Penalty.setOn(context, true)
@@ -75,6 +83,14 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         RemoteCommands.PenaltyPart.MESSAGE -> {
             Penalty.setMessage(context, c.message)
             "⏬ The warning now says: \"${Penalty.message(context)}\""
+        }
+        RemoteCommands.PenaltyPart.LIMIT -> {
+            Penalty.setAttemptLimit(context, c.limit ?: Penalty.DEFAULT_LIMIT)
+            "⏬ After ${Penalty.attemptLimit(context)} wrong parent PINs in a day the final message shows and the PIN pad turns off until tomorrow."
+        }
+        RemoteCommands.PenaltyPart.FINAL -> {
+            Penalty.setFinalMessage(context, c.message)
+            "⏬ The final message now says (with today's settings filled in):\n\"${finalPreview()}\""
         }
     }
 

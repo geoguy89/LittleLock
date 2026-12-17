@@ -184,6 +184,7 @@ class PinLockActivity : AppCompatActivity() {
                 PinAlert.wrongPin(this, pin, strike, if (child == null) "the parent PIN pad" else "${child.name.ifEmpty { "a child" }}'s PIN pad")
                 placeKeys()
                 when {
+                    strike?.final == true -> finalPenalty(strike)
                     strike?.warn == true -> warnPenalty()
                     strike != null && strike.minutes > 0 ->
                         showError(getString(R.string.penalty_taken, TimeLimit.durationText(strike.minutes * 60_000L)))
@@ -205,6 +206,7 @@ class PinLockActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val lock = TimeLimit.state(Preferences.timeSettings(this, now), now)
         val s = PinGuard.load(this)
+        if (s.limitUntil > now) return getString(R.string.pin_limit_reached)       // the wrong-PIN penalty's attempt limit: off until tomorrow
         if (PinGuard.isBlocked(s, now, lock)) {
             return if (s.blockedUntil == Long.MAX_VALUE) getString(R.string.pin_blocked)
                    else getString(R.string.pin_blocked_until, TimeLimit.clockText(s.blockedUntil))
@@ -213,6 +215,18 @@ class PinLockActivity : AppCompatActivity() {
         if (wait <= 0) return null
         return if (wait < 60_000L) getString(R.string.pin_locked_out, (wait + 999) / 1000)
                else getString(R.string.pin_locked_out_min, ((wait + 59_999) / 60_000).toInt())
+    }
+
+    /** The attempt limit: what it cost, what tomorrow looks like now, and that the pad is off until then - in a box to close. */
+    private fun finalPenalty(strike: Penalty.Strike) {
+        val text = Penalty.finalMessage(this, Penalty.tomorrow(this, System.currentTimeMillis(), strike.tomorrowTotal))
+        showError(getString(R.string.pin_limit_reached))
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.penalty_final_title)
+            .setMessage(text)
+            .setCancelable(false)
+            .setPositiveButton(R.string.penalty_ok) { _, _ -> finish() }
+            .show()
     }
 
     /** The first wrong parent PIN of the day with the penalty on: the parent's warning, in a box that has to be closed. */
