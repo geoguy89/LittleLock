@@ -65,6 +65,11 @@ class AccessibilityMonitorService : AccessibilityService() {
     private var lastForeground: String? = null
     private var cover: View? = null
     private val navBar by lazy { NavBar.Overlay(this) }
+    /** A one-time message from the parent over the screen (see [Notice]). */
+    private val notice by lazy { Notice.Overlay(this) }
+
+    /** Shows the parent's waiting message now (called when it arrives from Discord). */
+    fun showNotice() = handler.post { notice.showPending() }
     /** The little clock, notes and dimming before the tablet locks (see [LockWarning]). */
     private val lockWarning by lazy {
         LockWarning(this) { System.currentTimeMillis().let { now -> TimeLimit.nextLock(Preferences.timeSettings(this, now), now) } }
@@ -265,6 +270,7 @@ class AccessibilityMonitorService : AccessibilityService() {
             Log.w(TAG, "volume watch: ${e.message}")
             null
         }
+        handler.postDelayed({ notice.showPending() }, 1500)        // still unseen after a restart: show it again
         returnHomeAfterUpdate()
     }
 
@@ -273,6 +279,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         override fun onReceive(context: android.content.Context?, intent: Intent?) {
             val svc = this@AccessibilityMonitorService
             if (intent?.action == Intent.ACTION_SCREEN_ON) {
+                svc.notice.showPending()                       // a message sent while the screen was off is waiting
                 // woken after the idle time ran out: the next child sees the picker / default profile at once
                 if (Preferences.isKidMode(svc) && !ParentSession.isUnlocked() && Profiles.tickIdle(svc, false)) {
                     startActivity(Intent(svc, LauncherActivity::class.java).addFlags(
@@ -308,6 +315,7 @@ class AccessibilityMonitorService : AccessibilityService() {
         removeShield()
         navBar.update(false)                         // the bar and its probe
         lockWarning.hideAll()
+        notice.hide()
         try { unregisterReceiver(screenOff) } catch (_: IllegalArgumentException) {}
         VolumeLock.unwatch(this, volumeWatch)
         volumeWatch = null

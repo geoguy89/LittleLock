@@ -80,6 +80,8 @@
     <string name="nav_home">Home</string>
     <string name="penalty_title">⚠️ Stop</string>
     <string name="penalty_ok">OK, I understand</string>
+    <string name="notice_title">💬 A message for you</string>
+    <string name="notice_ok">OK</string>
     <string name="penalty_final_title">🚫 Attempt limit reached</string>
     <string name="pin_limit_reached">Attempt limit reached. The PIN pad is off until tomorrow.</string>
     <string name="penalty_taken">Wrong PIN. %1$s comes off your play time tomorrow.</string>

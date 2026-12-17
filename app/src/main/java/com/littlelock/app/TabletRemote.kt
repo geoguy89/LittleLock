@@ -9,6 +9,7 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         is RemoteCommands.Command.WebFilter -> filter(c.on)
         is RemoteCommands.Command.Ads -> ads(c.on)
         is RemoteCommands.Command.ParentButton -> parentButton(c.on)
+        is RemoteCommands.Command.Say -> say(c.text)
         is RemoteCommands.Command.Penalty -> penalty(c)
         is RemoteCommands.Command.Block -> change(c.app, open = false)
         is RemoteCommands.Command.Allow -> change(c.app, open = true)
@@ -45,6 +46,15 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
         on -> "🌐 Web filter on: adult sites are blocked, and Google, Bing and YouTube use their safe versions." +
             if (WebFilter.blocksAds(context)) " Ads are blocked too." else ""
         else -> "🌐 Web filter off."
+    }
+
+    private fun say(text: String): String {
+        Notice.store(context, text)
+        val svc = AppClearer.service ?: return "⚠️ The message is saved, but LittleLock's accessibility service is off, so it can't show it."
+        svc.showNotice()
+        val on = context.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false
+        return if (on) "💬 Showing your message on the tablet now. I'll tell you when it's been seen."
+        else "💬 The screen is off - your message will be waiting when it's turned on. I'll tell you when it's been seen."
     }
 
     private fun parentButton(on: Boolean?): String {

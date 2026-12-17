@@ -41,6 +41,8 @@ object RemoteCommands {
         data class Ads(val on: Boolean?) : Command()
         /** Show (true) or hide (false) the lock button that opens the parent PIN pad; null asks. */
         data class ParentButton(val on: Boolean?) : Command()
+        /** A one-time message over the child's screen, in the parent's own words (capitals kept). */
+        data class Say(val text: String) : Command()
         /** The wrong-PIN penalty: [what] says which part; [tiers] in minutes, [message] the parent's words (null: the standard ones). */
         data class Penalty(val what: PenaltyPart, val tiers: List<Int>? = null, val message: String? = null, val limit: Int? = null) : Command()
         data class Block(val app: String) : Command()
@@ -123,6 +125,10 @@ object RemoteCommands {
             "pin", "pins" -> pin(rest) ?: Command.Invalid(PIN_HINT)
             "log", "why", "bounced" -> Command.Log
             "parent" -> parentButton(rest) ?: unknown(word, prefixed)
+            "say", "tell", "msg", "message", "notice", "announce" -> {
+                val text = Regex("(?i)\\b$word\\b").find(raw)?.let { raw.substring(it.range.last + 1).trim() }.orEmpty()
+                if (text.isEmpty()) Command.Invalid("Try  say Dinner's ready - come downstairs!") else Command.Say(text.take(Notice.MAX_LEN))
+            }
             "penalty", "penalties" -> penalty(rest, raw) ?: Command.Invalid(PENALTY_HINT)
             "ads", "ad", "adblock" -> when (rest) {
                 "on", "block", "blocked" -> Command.Ads(true)
@@ -308,6 +314,7 @@ object RemoteCommands {
 **Ads** - ads on (block ads in games and apps) · ads off · ads (is it on?)
 **PIN pad** - pin tries (wrong PINs today) · pin reset (clear a lockout, turn the pad back on)
 **Why did it close?** - log (what was sent back home lately, and from which app)
+**Message** - say Dinner's ready! (shows over whatever is on the screen until OK is tapped; you hear when it was seen)
 **Parent button** - parent button off (hide the lock button; hold the empty corner 10 s to get in) · parent button on
 **Wrong-PIN penalty** - penalty on · penalty off · penalty 30 60 (minutes off tomorrow: the 2nd wrong try, then each one after) · penalty message Your words · penalty message default · penalty clear · penalty · penalty limit 4 (tries before the final message; the pad is then off until tomorrow) · penalty final Your words ({penalty} {left} {start} {end} filled in) · penalty final default
 **Several tablets** - put the tablet's name first: max lock now · all lock now
@@ -322,7 +329,7 @@ object RemoteCommands {
     /** Applies [c] to the screen-time [s] at time [now]; returns the new settings and the answer to send back. */
     fun apply(s: TimeLimit.Settings, c: Command, now: Long, tz: TimeZone = TimeZone.getDefault(), launches: Int = 0, apps: String = "",
               volumeNow: Int = VolumeLock.OFF, tablet: Tablet? = null): Result = when (c) {
-        is Command.WebFilter, is Command.Block, is Command.Allow, Command.Apps, is Command.Pin, Command.Log, is Command.Ads, is Command.ParentButton, is Command.Penalty -> Result(s, tablet?.run(c) ?: "🤔 That can't be changed from here.")
+        is Command.WebFilter, is Command.Block, is Command.Allow, Command.Apps, is Command.Pin, Command.Log, is Command.Ads, is Command.ParentButton, is Command.Penalty, is Command.Say -> Result(s, tablet?.run(c) ?: "🤔 That can't be changed from here.")
         Command.VolumeShow -> Result(s, volumeText(s, volumeNow))
         Command.VolumeHere ->
             if (volumeNow == VolumeLock.OFF) Result(s, "🤔 I couldn't read the tablet's volume. Send a number instead, like  volume 40.")
