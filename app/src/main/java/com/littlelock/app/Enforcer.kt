@@ -17,10 +17,17 @@ object Enforcer {
         "com.android.permissioncontroller",
         "com.google.android.permissioncontroller",
         "com.google.android.gms",
-        "com.google.android.play.games"
+        "com.google.android.play.games",
+        "com.google.android.as"                 // Android's smart-text helper: suggestions and copy / paste while typing
     )
 
     const val PLAY_STORE = "com.android.vending"
+
+    /**
+     * A window event from LittleLock itself that means one of its screens is in front (an Activity: the home screen, the PIN pad...) -
+     * not one of its overlays or toasts, which are drawn over whatever the child is using.
+     */
+    fun isOwnScreen(className: String?, ownPackage: String): Boolean = className == null || className.startsWith(ownPackage)
 
     /**
      * A Play Store pop-up a game opens as it starts (an "update" or "get this app" sheet): it comes up as a plain view - a dialog or a

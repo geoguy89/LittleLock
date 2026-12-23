@@ -27,6 +27,15 @@ class EnforcerCompanionTest {
     }
 
     @Test
+    fun typing_helpers_and_our_own_overlays_never_send_the_child_home() {
+        assertFalse(home("com.google.android.as", inAllowedApp = true))                     // smart text / clipboard while typing
+        // LittleLock's screens are activities; its overlays and toasts are views - those must not count as "back home"
+        assertTrue(Enforcer.isOwnScreen("com.littlelock.app.LauncherActivity", "com.littlelock.app"))
+        assertFalse(Enforcer.isOwnScreen("android.widget.FrameLayout", "com.littlelock.app"))
+        assertFalse(Enforcer.isOwnScreen("android.widget.Toast\$TN", "com.littlelock.app"))
+    }
+
+    @Test
     fun but_not_from_the_home_screen_and_never_the_play_store() {
         assertTrue(home("com.google.android.gms", inAllowedApp = false))
         assertTrue(home("com.google.android.permissioncontroller", inAllowedApp = false))

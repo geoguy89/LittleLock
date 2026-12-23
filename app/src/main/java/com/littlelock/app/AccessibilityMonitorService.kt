@@ -127,6 +127,11 @@ class AccessibilityMonitorService : AccessibilityService() {
 
         val packageName = event.packageName?.toString() ?: return
         val className = event.className?.toString()
+        // LittleLock's own overlays (the Back / Home bar, the bedtime clock, a message, a toast) are not "LittleLock in front": they must
+        // not make it forget the app the child is in - a pop-up that app opens (autofill while typing, a sign-in) would be sent home then
+        if (packageName == this.packageName && !Enforcer.isOwnScreen(className, packageName)) return
+        // the keyboard - whichever app it comes from - is never "an app", and never sent home (emoji, clipboard, suggestions...)
+        if (packageName in keyboardPackages() || isKeyboardWindow(event)) return
         lastForeground = packageName
         if (clearing) noteClearEvent(packageName, className)
 
@@ -231,17 +236,34 @@ class AccessibilityMonitorService : AccessibilityService() {
     }
 
     /** Keyboards must keep working inside allowed apps. */
+    /**
+     * Every keyboard on the tablet: the enabled ones, the installed ones and the default one. Asked of Android at most once a minute -
+     * but an empty answer (Android busy, an error) is never kept, or every keyboard pop-up would send the child home for a minute.
+     */
     private fun keyboardPackages(): Set<String> {
         val now = SystemClock.elapsedRealtime()
-        if (imeCachedAt != 0L && now - imeCachedAt < 60_000L) return imeCache   // asked of Android on every window change otherwise
-        imeCache = try {
-            getSystemService(InputMethodManager::class.java)?.enabledInputMethodList
-                ?.map { it.packageName }?.toSet() ?: emptySet()
+        if (imeCachedAt != 0L && now - imeCachedAt < 60_000L) return imeCache
+        val found = try {
+            val imm = getSystemService(InputMethodManager::class.java)
+            val default = android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)
+                ?.substringBefore('/')
+            ((imm?.enabledInputMethodList ?: emptyList()) + (imm?.inputMethodList ?: emptyList())).map { it.packageName }.toSet() +
+                listOfNotNull(default?.takeIf { it.isNotBlank() })
         } catch (e: Exception) {
             emptySet()
         }
-        imeCachedAt = now
+        if (found.isNotEmpty()) {
+            imeCache = found
+            imeCachedAt = now
+        }
         return imeCache
+    }
+
+    /** Is the window this event came from a keyboard (Android says so), whatever app drew it? */
+    private fun isKeyboardWindow(event: AccessibilityEvent): Boolean = try {
+        event.windowId != -1 && windows.any { it.id == event.windowId && it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD }
+    } catch (e: Exception) {
+        false
     }
 
     override fun onInterrupt() {

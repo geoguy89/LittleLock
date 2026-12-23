@@ -265,6 +265,12 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.20.1 - typing no longer sends the child home
+
+- **The keyboard is always recognised**: LittleLock knows every installed keyboard (and the default one), not only what Android listed at that moment - an empty or failed answer used to make every keyboard pop-up count as a blocked app for a whole minute. Any window Android marks as a keyboard (emoji, clipboard, suggestions) is let through, whichever app draws it.
+- **LittleLock's own overlays no longer make it forget the app in use**: when the Back / Home bar, the bedtime clock or a toast appeared, LittleLock briefly thought it was back on its home screen - so the next pop-up of the app in use (autofill or password suggestions while typing, a sign-in, a Play Store sheet) was sent home.
+- Android's smart-text helper (suggestions and copy / paste while typing) is let through while an allowed app is in use.
+
 ## 1.20.0 - wrong PINs while the tablet is open cost today
 
 - **Today, not tomorrow, while it's open** (on by default): a wrong parent PIN typed while the tablet is still open takes its time off **today** - tonight's bedtime moves earlier (and the tablet locks at once if that time has passed), or, with the penalty taken off the daily limit, it's used up now. Wrong PINs typed while it's locked still cost tomorrow. The line under the keypad, the final message and the Discord report say which day. Settings > PIN pad & wrong PINs, or `penalty today on` / `penalty today off`. `penalty clear` gives today's time back too.
