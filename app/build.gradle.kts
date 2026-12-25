@@ -70,6 +70,8 @@ android {
             all {
                 it.maxHeapSize = "1g"
                 it.maxParallelForks = 1
+                // the README screenshots (StoreScreenshots) only when asked for - in a normal run, and on GitHub, they are left out
+                if (System.getenv("LL_SCREENSHOTS") == null) it.exclude("**/StoreScreenshots*")
             }
         }
     }
