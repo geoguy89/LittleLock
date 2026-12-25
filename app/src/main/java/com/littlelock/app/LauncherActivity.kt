@@ -79,6 +79,10 @@ class LauncherActivity : AppCompatActivity() {
         refresh()
         syncKiosk()
         closeApps()
+        // kid mode with no accessibility service running: nothing is watched - tell the parent
+        if (Preferences.isKidMode(this) && AppClearer.service == null) window.decorView.postDelayed({
+            if (AppClearer.service == null) ErrorLog.serviceMissing(applicationContext)
+        }, 15_000)
         hideSystemBar()
         AppClearer.service?.updateNavBar()             // LittleLock's own Back / Home bar back at once (not on the next tick)
     }

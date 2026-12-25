@@ -265,6 +265,13 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.20.2 - the Discord remote and bedtime keep working
+
+- **Discord commands no longer stop being answered**: every Discord call now ends within 30 seconds, and a check that hangs anyway (a network changing in the car, say) is started over after 90 seconds - before, one hung check stopped the remote until LittleLock restarted, while sending from the tablet still worked.
+- **Bedtime closes what's really on the screen**: while the tablet is locked, LittleLock looks every 5 seconds at the app actually in front (not only the last window it heard about) - a video still showing is paused and the good-night page put back over it.
+- **One failing part can't stop the rest**: each part of the 5-second check runs on its own; a part that fails is listed by `log` in Discord and reported as a "LittleLock problem" note (at most once an hour).
+- **"LittleLock isn't watching"**: when the home screen or bedtime page is up in kid mode but LittleLock's accessibility service isn't running (so nothing is blocked and Discord gets no answers), the parent gets a Discord note saying how to turn it back on.
+
 ## 1.20.1 - typing no longer sends the child home
 
 - **The keyboard is always recognised**: LittleLock knows every installed keyboard (and the default one), not only what Android listed at that moment - an empty or failed answer used to make every keyboard pop-up count as a blocked app for a whole minute. Any window Android marks as a keyboard (emoji, clipboard, suggestions) is let through, whichever app draws it.

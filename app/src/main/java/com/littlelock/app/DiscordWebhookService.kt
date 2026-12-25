@@ -14,7 +14,13 @@ import java.util.Locale
  */
 object DiscordWebhookService {
 
-    private val client = OkHttpClient()
+    /** Every call ends within 30 seconds, whatever the network does (a hang on a changing network used to stop the Discord remote for good). */
+    private val client = OkHttpClient.Builder()
+        .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+        .readTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .writeTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+        .callTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+        .build()
 
     /**
      * Send a message about an app launch event.

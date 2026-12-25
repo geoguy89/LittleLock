@@ -82,7 +82,7 @@ class AccessibilityMonitorService : AccessibilityService() {
     private var polling = false
     private var lastPoll = 0L
     private var lastFilterFix = 0L
-    private val remoteWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var remoteWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val coverTimeout = Runnable { hideCover() }
     private val timeTick = object : Runnable {
         override fun run() {
@@ -497,40 +497,74 @@ class AccessibilityMonitorService : AccessibilityService() {
         val now = System.currentTimeMillis()
         val kid = Preferences.isKidMode(this)
         val parent = ParentSession.isUnlocked()
-        if (lastTick != 0L && kid && !parent && isScreenOn()) {
-            val delta = (now - lastTick).coerceIn(0L, 15_000L)
-            Preferences.addUsedMs(this, delta, now)
-            appInFront?.let { Preferences.recordUsage(this, it, delta, 0, now) }     // how long each app is in front
+        // each part on its own: one that fails (and is reported, see ErrorLog) must never stop the lock or the Discord remote
+        step("used time") {
+            if (lastTick != 0L && kid && !parent && isScreenOn()) {
+                val delta = (now - lastTick).coerceIn(0L, 15_000L)
+                Preferences.addUsedMs(this, delta, now)
+                appInFront?.let { Preferences.recordUsage(this, it, delta, 0, now) }     // how long each app is in front
+            }
         }
         lastTick = now
-        if (kid && !parent && Preferences.isTimeLocked(this, now)) {
-            if (!timeUpShown || (lastForeground != null && lastForeground != packageName)) showTimeUp()
-            else if (!killedForLock) scheduleClose()
-        } else {
-            // the lock ended by the clock (bedtime over, extension used, unlocked from afar): don't leave the time-up page sitting there
-            // the lock is really over (not just a parent signed in): sum up the wrong PINs typed during it, and turn the pad back on
-            if (timeUpShown && !Preferences.isTimeLocked(this, now)) PinAlert.lockEnded(this)
-            if (timeUpShown && kid && isScreenOn()) {
-                startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        step("lock") {
+            if (kid && !parent && Preferences.isTimeLocked(this, now)) {
+                // what is really on the screen, not only what the last window event said: an app still in front (a video playing
+                // on, say) is paused and covered again, every tick, until the good-night page is what shows
+                val front = frontPackage()
+                val appShowing = front != null && front != packageName && front != "com.android.systemui" && front != "android" &&
+                    front !in keyboardPackages() && !clearing && !Visitor.allows(front, null, SystemClock.elapsedRealtime())   // (visitor Wi-Fi's own window may show)
+                if (!timeUpShown || appShowing || (lastForeground != null && lastForeground != packageName)) {
+                    if (appShowing) MediaStop.stopPlaying(this)
+                    showTimeUp()
+                } else if (!killedForLock) scheduleClose()
+            } else {
+                // the lock ended by the clock (bedtime over, extension used, unlocked from afar): don't leave the time-up page sitting there
+                // the lock is really over (not just a parent signed in): sum up the wrong PINs typed during it, and turn the pad back on
+                if (timeUpShown && !Preferences.isTimeLocked(this, now)) PinAlert.lockEnded(this)
+                if (timeUpShown && kid && isScreenOn()) {
+                    startActivity(Intent(this, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                }
+                timeUpShown = false
+                killedForLock = false
             }
-            timeUpShown = false
-            killedForLock = false
         }
-        lockWarning.update(kid && !parent && isScreenOn() && Preferences.isLockWarning(this))
-        if (kid && !parent) VolumeLock.enforce(this, Preferences.getVolumeMax(this))     // the backstop to the volume watch
-        sleepWhenIdle(now, kid && !parent)
-        if (kid && !parent && Profiles.tickIdle(this, isScreenOn() && appInFront != null, now)) {
-            // nothing was happening for the parent's idle time: the tablet goes back to the default profile (or the picker)
-            startActivity(Intent(this, LauncherActivity::class.java).addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        step("warning") { lockWarning.update(kid && !parent && isScreenOn() && Preferences.isLockWarning(this)) }
+        step("volume") { if (kid && !parent) VolumeLock.enforce(this, Preferences.getVolumeMax(this)) }     // the backstop to the volume watch
+        step("sleep") { sleepWhenIdle(now, kid && !parent) }
+        step("profiles") {
+            if (kid && !parent && Profiles.tickIdle(this, isScreenOn() && appInFront != null, now)) {
+                // nothing was happening for the parent's idle time: the tablet goes back to the default profile (or the picker)
+                startActivity(Intent(this, LauncherActivity::class.java).addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            }
         }
-        if (kid) sendUsageUpdate(now)
-        DailySummaryScheduler.maintain(this, now)
-        pollRemote(now)
-        if (now - lastFilterFix > 60_000L && WebFilter.isOn(this) && !WebFilter.isActive(this)) {
-            lastFilterFix = now
-            remoteWorker.execute { WebFilter.enforce(applicationContext) }
+        step("usage update") { if (kid) sendUsageUpdate(now) }
+        step("summary") { DailySummaryScheduler.maintain(this, now) }
+        step("discord") { pollRemote(now) }
+        step("web filter") {
+            if (now - lastFilterFix > 60_000L && WebFilter.isOn(this) && !WebFilter.isActive(this)) {
+                lastFilterFix = now
+                remoteWorker.execute { WebFilter.enforce(applicationContext) }
+            }
         }
+    }
+
+    /** Runs one part of the tick; if it fails, the rest still runs and the parent hears about it (see [ErrorLog]). */
+    private inline fun step(name: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Exception) {
+            Log.w(TAG, "tick $name: ${e.message}")
+            ErrorLog.add(this, "$name: ${e.javaClass.simpleName}: ${e.message}")
+        }
+    }
+
+    /** The app whose window is active on screen right now (null when it can't be told). */
+    private fun frontPackage(): String? = try {
+        windows.firstOrNull { it.isActive && it.type == AccessibilityWindowInfo.TYPE_APPLICATION }?.root?.packageName?.toString()
+            ?: rootInActiveWindow?.packageName?.toString()
+    } catch (e: Exception) {
+        null
     }
 
     private var sleptAt = 0L
@@ -613,6 +647,13 @@ class AccessibilityMonitorService : AccessibilityService() {
 
     /** Looks in the parent's Discord channel for commands (if the remote is on), at most every 30 seconds. */
     private fun pollRemote(now: Long) {
+        if (polling && now - lastPoll > 90_000L) {
+            // a check that never came back (a network that hung): start the Discord remote over rather than wait forever
+            polling = false
+            remoteWorker.shutdownNow()
+            remoteWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+            ErrorLog.add(this, "discord: a check was stuck for 90 seconds - started over")
+        }
         if (!Preferences.isRemoteOn(this) || polling || now - lastPoll < 30_000L) return
         val token = Preferences.getDiscordToken(this)
         val channel = Preferences.getDiscordChannel(this)
