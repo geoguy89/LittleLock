@@ -19,6 +19,7 @@ class TabletRemote(private val context: Context) : RemoteCommands.Tablet {
     }
 
     override fun settingsText(): String = "Web filter: ${filterState()}\n" +
+        "Self-repair (keeps the accessibility service on): " + (if (A11yGuard.canRepair(context)) "on" else "needs a one-time computer step:  ${A11yGuard.adbCommand(context.packageName)}") + "\n" +
         "Parent button: " + (if (Preferences.isParentButton(context)) "shown" else "hidden (hold the empty corner 10 s to get in)") + "\n" +
         "Wrong-PIN penalty: ${Penalty.statusText(context)}\n${appsText()}"
 

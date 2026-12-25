@@ -265,6 +265,12 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.21.0 - LittleLock keeps itself switched on
+
+- **Self-repair**: if LittleLock's accessibility service gets switched off (the volume-key accessibility shortcut, a force stop, a crash), LittleLock switches it back on by itself and tells the parent in Discord ("🛠 LittleLock repaired itself"). It checks when its screens come up, after a restart or an update, and every 15 minutes - even while the service is off.
+- **No accessibility shortcut**: LittleLock takes itself out of Android's accessibility shortcuts (holding both volume keys, the floating accessibility button), so they can't switch it off.
+- Both need Android's WRITE_SECURE_SETTINGS, granted once from a computer: `adb shell pm grant com.littlelock.app android.permission.WRITE_SECURE_SETTINGS` (the same step as the web filter). Settings > Accessibility and `settings` in Discord say whether self-repair is on.
+
 ## 1.20.2 - the Discord remote and bedtime keep working
 
 - **Discord commands no longer stop being answered**: every Discord call now ends within 30 seconds, and a check that hangs anyway (a network changing in the car, say) is started over after 90 seconds - before, one hung check stopped the remote until LittleLock restarted, while sending from the tablet still worked.

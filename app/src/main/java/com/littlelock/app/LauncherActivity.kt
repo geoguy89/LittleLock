@@ -79,6 +79,9 @@ class LauncherActivity : AppCompatActivity() {
         refresh()
         syncKiosk()
         closeApps()
+        // the accessibility service switched off (a shortcut pressed, a force stop...): switch it back on, if Android lets LittleLock
+        A11yGuard.check(applicationContext, "on the home screen")
+        A11yGuard.schedule(applicationContext)
         // kid mode with no accessibility service running: nothing is watched - tell the parent
         if (Preferences.isKidMode(this) && AppClearer.service == null) window.decorView.postDelayed({
             if (AppClearer.service == null) ErrorLog.serviceMissing(applicationContext)

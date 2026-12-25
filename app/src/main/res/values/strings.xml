@@ -78,6 +78,8 @@
     <string name="settings_close_on_home">Close apps when Home is pressed (nothing is kept in Recents, frees memory)</string>
     <string name="nav_back">Back</string>
     <string name="nav_home">Home</string>
+    <string name="a11y_repair_on">Self-repair is on: if this ever gets switched off, LittleLock switches it back on by itself (and tells you in Discord). It is also kept out of Android\'s accessibility shortcuts, so holding the volume keys can\'t switch it off.</string>
+    <string name="a11y_repair_off">Self-repair is off. To let LittleLock switch this back on by itself if it ever gets switched off (and keep it out of the volume-key shortcut), run once from a computer: %1$s</string>
     <string name="penalty_title">⚠️ Stop</string>
     <string name="penalty_ok">OK, I understand</string>
     <string name="pinpad_title">PIN pad &amp; wrong PINs</string>

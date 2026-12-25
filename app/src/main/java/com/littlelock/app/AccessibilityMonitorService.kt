@@ -273,6 +273,8 @@ class AccessibilityMonitorService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         AppClearer.service = this
+        A11yGuard.removeShortcuts(this)                 // a shortcut that could switch this service off: gone
+        A11yGuard.schedule(this)
         Log.d(TAG, "Accessibility service connected")
         handler.removeCallbacks(shieldTick)
         handler.post(shieldTick)

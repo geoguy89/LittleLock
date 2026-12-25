@@ -486,9 +486,8 @@ class SettingsActivity : AppCompatActivity() {
             getString(R.string.settings_kid_mode_off_status)
         }
         binding.btnKidMode.setText(if (kidMode) R.string.settings_kid_mode_off else R.string.settings_kid_mode_on)
-        binding.tvAccessibilityStatus.setText(
-            if (isBlockingServiceOn()) R.string.settings_accessibility_on else R.string.settings_accessibility_explain
-        )
+        binding.tvAccessibilityStatus.text = getString(if (isBlockingServiceOn()) R.string.settings_accessibility_on else R.string.settings_accessibility_explain) +
+            "\n\n" + (if (A11yGuard.canRepair(this)) getString(R.string.a11y_repair_on) else getString(R.string.a11y_repair_off, A11yGuard.adbCommand(packageName)))
         binding.tvSetupHome.setText(if (isHomeApp()) R.string.setup_home_yes else R.string.setup_home_no)
         binding.tvSetupAccess.setText(if (isBlockingServiceOn()) R.string.setup_access_yes else R.string.setup_access_no)
         val owner = Kiosk.isOwner(this)

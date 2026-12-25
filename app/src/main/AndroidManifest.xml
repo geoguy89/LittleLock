@@ -154,6 +154,17 @@
           </receiver>
 
           <!-- The installer's answer to a self-update -->
+          <!-- Keeps the accessibility service on: a 15-minute alarm, a restart, an update (see A11yGuard) -->
+          <receiver
+              android:name=".A11yGuard$Receiver"
+              android:enabled="true"
+              android:exported="false">
+              <intent-filter>
+                  <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                  <action android:name="android.intent.action.BOOT_COMPLETED" />
+              </intent-filter>
+          </receiver>
+
           <receiver
               android:name=".InstallStatusReceiver"
               android:enabled="true"

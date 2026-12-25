@@ -82,6 +82,7 @@ class TimeUpActivity : AppCompatActivity() {
         binding.root.postDelayed(recheck, 3000)               // extended from afar (Discord): carry on to the apps
         NavBar.hideSystemBarIn(this)
         binding.btnParent.alpha = if (Preferences.parentButtonHidden(this)) 0f else 1f
+        A11yGuard.check(applicationContext, "on the bedtime page")
         // bedtime with no accessibility service running: other apps can't be closed - tell the parent
         if (AppClearer.service == null) binding.root.postDelayed({ if (AppClearer.service == null) ErrorLog.serviceMissing(applicationContext) }, 15_000)
         AppClearer.service?.updateNavBar()
