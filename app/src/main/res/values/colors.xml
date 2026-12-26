@@ -31,4 +31,12 @@
     <color name="littlelock_pin_bg">#FF2D2B55</color>
     <color name="littlelock_pin_button">#FF6C63FF</color>
     <color name="littlelock_pin_button_text">#FFFFFFFF</color>
+
+    <!-- Switch build: console home screen -->
+    <color name="console_background">#FFEBEBEB</color>
+    <color name="console_background_dark">#FF2D2D2D</color>
+    <color name="console_text">#FF2D2D2D</color>
+    <color name="console_text_light">#FFF2F2F2</color>
+    <color name="console_highlight">#FF00A5D6</color>
+    <color name="console_rule">#33000000</color>
 </resources>

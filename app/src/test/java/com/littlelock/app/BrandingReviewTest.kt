@@ -13,7 +13,7 @@ class BrandingReviewTest {
     @Test
     fun the_app_launches_and_displays_a_custom_LittleLock_branding() {
         val context = TestApps.context
-        assertEquals("LittleLock", context.applicationInfo.loadLabel(context.packageManager).toString())
+        assertEquals("LittleLock for Switch", context.applicationInfo.loadLabel(context.packageManager).toString())
         TestApps.parentSetUp()
         val activity = Robolectric.buildActivity(LauncherActivity::class.java).setup().get()
         val title = activity.findViewById<TextView>(R.id.tvAppName).text.toString()

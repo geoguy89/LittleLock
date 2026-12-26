@@ -30,7 +30,7 @@ class A11yGuardTest {
         Preferences.setKidMode(ctx, true)
         assertFalse(A11yGuard.repair(ctx))                            // no permission yet: nothing it can do
         shadowOf(ctx as android.app.Application).grantPermissions(android.Manifest.permission.WRITE_SECURE_SETTINGS)
-        Settings.Secure.putString(ctx.contentResolver, "accessibility_shortcut_target_service", "com.littlelock.app/.AccessibilityMonitorService")
+        Settings.Secure.putString(ctx.contentResolver, "accessibility_shortcut_target_service", "com.littlelock.nx/com.littlelock.app.AccessibilityMonitorService")
         A11yGuard.check(ctx, "in a test")
         assertTrue(A11yGuard.isEnabled(ctx))
         assertEquals("", Settings.Secure.getString(ctx.contentResolver, "accessibility_shortcut_target_service"))

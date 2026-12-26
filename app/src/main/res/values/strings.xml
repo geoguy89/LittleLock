@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- App Name -->
-    <string name="app_name">LittleLock</string>
+    <string name="app_name">LittleLock for Switch</string>
 
     <!-- Launcher -->
     <string name="launcher_title">My Apps</string>
@@ -342,4 +342,9 @@ Then type in that channel: status, usage, settings, lock now, unlock, extend 30,
     <string name="time_up_give_time">Give more time</string>
     <string name="update_last_failed">The last update didn\'t install: %1$s</string>
     <string name="settings_stop_media">Stop sound and video when the screen goes off</string>
+
+    <!-- Switch build -->
+    <string name="console_hint">Ⓐ Start</string>
+    <string name="console_battery">%1$d%%</string>
+    <string name="console_battery_charging">⚡ %1$d%%</string>
 </resources>

@@ -99,7 +99,7 @@ class TwoTabletsTest {
     @Test
     fun without_the_computer_step_the_filter_says_what_to_do() {
         val r = send("filter on", "").replies.single()
-        assertTrue(r, r.contains("pm grant com.littlelock.app"))
+        assertTrue(r, r.contains("pm grant com.littlelock.nx"))
         assertFalse(WebFilter.isOn(ctx))
     }
 

@@ -26,11 +26,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.littlelock.app"
+        applicationId = "com.littlelock.nx"        // Switch build: its own app, never updated by the tablet release
         minSdk = 29
         targetSdk = 36
         versionCode = 42
-        versionName = "1.21.0"
+        versionName = "1.21.0-switch1"
+        buildConfigField("boolean", "SWITCH_BUILD", "true")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -62,6 +63,7 @@ android {
 
     buildFeatures {
         viewBinding = true
+        buildConfig = true
     }
 
     testOptions {
@@ -79,7 +81,7 @@ android {
     applicationVariants.all {
         if (name == "release") {
             outputs.forEach { output ->
-                (output as com.android.build.gradle.internal.api.ApkVariantOutputImpl).outputFileName = "LittleLock-release.apk"
+                (output as com.android.build.gradle.internal.api.ApkVariantOutputImpl).outputFileName = "LittleLock-Switch-release.apk"
             }
         }
     }

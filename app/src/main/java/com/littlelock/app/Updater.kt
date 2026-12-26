@@ -82,6 +82,13 @@ class AndroidUpdater(private val context: Context) {
 
     /** [done] gets the newest release, or null when it can't be reached; [failure] says why in plain words. Runs on a background thread. */
     fun latest(done: (Release?, String?) -> Unit) {
+        // Switch build: GitHub's releases are the tablet app, so never offer them here. Updates come from the PC (adb install).
+        if (BuildConfig.SWITCH_BUILD) {
+            thread(isDaemon = true, name = "littlelock-update-check") {
+                done(null, "This is the Switch build of LittleLock. It updates from the PC, not from GitHub.")
+            }
+            return
+        }
         thread(isDaemon = true, name = "littlelock-update-check") {
             try {
                 val c = open(ReleaseFeed.LATEST_URL)

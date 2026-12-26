@@ -22,8 +22,8 @@ class BrandingTest {
 
         val content = stringsXml.readText()
         assertTrue(
-            "strings.xml should contain LittleLock as app_name",
-            content.contains("<string name=\"app_name\">LittleLock</string>")
+            "strings.xml should contain LittleLock for Switch as app_name",
+            content.contains("<string name=\"app_name\">LittleLock for Switch</string>")
         )
     }
 
