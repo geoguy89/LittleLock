@@ -163,6 +163,10 @@ class AccessibilityMonitorService : AccessibilityService() {
             return
         }
 
+        // only an app's own screen is "an app opened": a system window of another app - the taskbar redrawn when the tablet is turned,
+        // the navigation bar, a floating overlay - is never sent home (it closed the game the child was in)
+        if (!Enforcer.isAppWindow(windowType(event), className)) return
+
         if (notAllowed(packageName, className)) {
             sendHome(packageName, event)
             return
@@ -257,6 +261,13 @@ class AccessibilityMonitorService : AccessibilityService() {
             imeCachedAt = now
         }
         return imeCache
+    }
+
+    /** The kind of window this event came from (AccessibilityWindowInfo.TYPE_...), or null when Android doesn't list it. */
+    private fun windowType(event: AccessibilityEvent): Int? = try {
+        if (event.windowId == -1) null else windows.firstOrNull { it.id == event.windowId }?.type
+    } catch (e: Exception) {
+        null
     }
 
     /** Is the window this event came from a keyboard (Android says so), whatever app drew it? */

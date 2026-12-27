@@ -36,6 +36,17 @@ class EnforcerCompanionTest {
     }
 
     @Test
+    fun turning_the_tablet_redraws_the_taskbar_which_is_no_app_opened() {
+        val app = android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+        val system = android.view.accessibility.AccessibilityWindowInfo.TYPE_SYSTEM
+        assertFalse(Enforcer.isAppWindow(system, "android.widget.FrameLayout"))              // the taskbar
+        assertFalse(Enforcer.isAppWindow(null, "android.widget.FrameLayout"))                // the taskbar under LittleLock's bar
+        assertTrue(Enforcer.isAppWindow(app, "com.android.quickstep.RecentsActivity"))      // Recents is still sent home
+        assertTrue(Enforcer.isAppWindow(null, "com.android.launcher3.Launcher"))            // so is the other launcher
+        assertTrue(Enforcer.isAppWindow(null, "com.other.game.MainActivity"))
+    }
+
+    @Test
     fun but_not_from_the_home_screen_and_never_the_play_store() {
         assertTrue(home("com.google.android.gms", inAllowedApp = false))
         assertTrue(home("com.google.android.permissioncontroller", inAllowedApp = false))

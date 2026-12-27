@@ -21,6 +21,18 @@ object Enforcer {
         "com.google.android.as"                 // Android's smart-text helper: suggestions and copy / paste while typing
     )
 
+    /**
+     * Is this an app's own screen (or a window Android doesn't list - then it is judged as before)? System windows of other apps -
+     * a launcher's taskbar, a floating overlay - are not "an app the child opened".
+     */
+    fun isAppWindow(type: Int?, className: String? = null): Boolean = when (type) {
+        null -> !isPlainView(className)          // not listed (under LittleLock's bar, say): a bare layout redrawn is no app opened
+        else -> type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION
+    }
+
+    /** A bare layout piece (FrameLayout, LinearLayout...) - what a taskbar or bar redraw reports - rather than an app's screen. */
+    fun isPlainView(className: String?): Boolean = className != null && (className.startsWith("android.widget.") || className.startsWith("android.view."))
+
     const val PLAY_STORE = "com.android.vending"
 
     /**

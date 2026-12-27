@@ -265,6 +265,10 @@ mode, an opaque rainbow cover hides it at once, so pressing Home repeatedly neve
 - The Discord webhook, the notification choices and the remote-control bot now sit together in Settings.
 - New Discord command `usage` (also `stats`): today's used time, time left, apps opened and the lock state, whenever you ask.
 
+## 1.21.1 - turning the tablet no longer closes the game
+
+- Turning the tablet makes Android redraw its taskbar, which belongs to the tablet's own launcher - LittleLock took that for the child opening the launcher and sent them home, closing the app they were in. Only an app's own screen counts as "an app opened" now: system windows of other apps (the taskbar, the navigation bar, floating overlays) and bare layout redraws are never sent home. Recents and other launchers' home screens still are.
+
 ## 1.21.0 - LittleLock keeps itself switched on
 
 - **Self-repair**: if LittleLock's accessibility service gets switched off (the volume-key accessibility shortcut, a force stop, a crash), LittleLock switches it back on by itself and tells the parent in Discord ("🛠 LittleLock repaired itself"). It checks when its screens come up, after a restart or an update, and every 15 minutes - even while the service is off.
